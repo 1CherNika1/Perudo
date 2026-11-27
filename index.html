@@ -8,26 +8,31 @@
 <style>
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
   body {
-    margin: 0; padding: 10px;
-    background: #143d30; color: #fff;
+    margin: 0; padding: 10px; color: #eef2f7;
+    background: radial-gradient(120% 90% at 50% 0%, #1b3a5c 0%, #12253c 45%, #0a1422 100%) fixed;
     display: flex; flex-direction: column; height: 100vh; overflow: hidden;
   }
   .screen { display: none; flex-direction: column; width: 100%; max-width: 520px; margin: 0 auto; height: 100%; }
   .screen.active { display: flex; }
   .version-label {
     position: fixed; right: 12px; bottom: 10px;
-    font-size: 12px; color: rgba(255,255,255,0.65);
-    background: rgba(0,0,0,0.22); padding: 5px 9px;
-    border-radius: 8px; pointer-events: none;
+    font-size: 12px; color: rgba(238,242,247,0.6);
+    background: rgba(0,0,0,0.35); padding: 5px 9px;
+    border-radius: 8px; pointer-events: none; border: 1px solid rgba(242,193,78,0.25);
   }
 
-  .card-box { background: rgba(0, 0, 0, 0.28); border-radius: 14px; padding: 16px; border: 1px solid rgba(255,255,255,0.1); margin: auto 0; }
-  h1 { text-align: center; margin: 4px 0; font-size: 26px; color: #ffd54f; }
-  .subtitle { text-align: center; font-size: 13px; color: #a5d6a7; margin-bottom: 12px; }
-  label { display: block; font-size: 13px; color: #c8e6c9; margin-bottom: 6px; font-weight: 600; }
+  .card-box {
+    background: linear-gradient(165deg, rgba(20,34,54,0.92), rgba(10,18,30,0.94));
+    border-radius: 16px; padding: 16px; margin: auto 0;
+    border: 1px solid rgba(242,193,78,0.35);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06);
+  }
+  h1 { text-align: center; margin: 4px 0; font-size: 26px; color: #f2c14e; text-shadow: 0 2px 6px rgba(0,0,0,0.6); }
+  .subtitle { text-align: center; font-size: 13px; color: #9db6d4; margin-bottom: 12px; }
+  label { display: block; font-size: 13px; color: #cfe0f2; margin-bottom: 6px; font-weight: 600; }
   input, select {
-    width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #4caf50;
-    background: #0d2b22; color: #fff; font-size: 16px; margin-bottom: 12px; outline: none;
+    width: 100%; padding: 12px; border-radius: 10px; border: 1px solid rgba(242,193,78,0.4);
+    background: rgba(8,15,26,0.9); color: #fff; font-size: 16px; margin-bottom: 12px; outline: none;
   }
   .btn {
     width: 100%; padding: 14px; border: none; border-radius: 10px;
@@ -36,11 +41,11 @@
   }
   .btn:active { transform: scale(0.98); }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-  .btn-primary { background: #2e7d32; color: #fff; box-shadow: 0 3px 0 #1b5e20; }
-  .btn-accent { background: #ff9800; color: #111; box-shadow: 0 3px 0 #e65100; }
-  .btn-tg { background: #2481cc; color: #fff; box-shadow: 0 3px 0 #165a91; }
-  .btn-secondary { background: rgba(255,255,255,0.12); color: #fff; }
-  .btn-danger { background: #c62828; color: #fff; }
+  .btn-primary { background: linear-gradient(180deg, #d9a83c, #b07d1e); color: #201403; box-shadow: 0 3px 0 #6e4c0e; }
+  .btn-accent { background: linear-gradient(180deg, #d05540, #a33423); color: #fff; box-shadow: 0 3px 0 #6d1e12; }
+  .btn-tg { background: linear-gradient(180deg, #2f8fd4, #1e6cab); color: #fff; box-shadow: 0 3px 0 #14496f; }
+  .btn-secondary { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(242,193,78,0.35); }
+  .btn-danger { background: linear-gradient(180deg, #b3282d, #8c1d22); color: #fff; box-shadow: 0 3px 0 #5c1114; }
   .btn-sm { padding: 7px 11px; font-size: 12px; width: auto; }
 
   .arena {
@@ -55,83 +60,127 @@
   }
   .player-badge {
     position: relative; width: auto; min-width: 0; padding: 5px 4px;
-    background: rgba(0, 0, 0, 0.45); border-radius: 10px;
-    border: 2px solid rgba(255,255,255,0.14); transition: all 0.25s;
+    background: rgba(6,13,24,0.55); border-radius: 10px;
+    border: 2px solid rgba(242,193,78,0.18); transition: all 0.25s;
     pointer-events: auto;
   }
-  .player-badge.active-turn { border-color: #ffd54f; background: rgba(255, 213, 79, 0.2); }
-  .player-badge.selectable { border-color: #4caf50; cursor: pointer; animation: pulse 1.2s infinite; }
-  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(76,175,80,0.5); } 50% { box-shadow: 0 0 0 6px rgba(76,175,80,0); } }
+  .player-badge.active-turn { border-color: #f2c14e; background: rgba(242,193,78,0.16); }
+  .player-badge.selectable { border-color: #d9a83c; cursor: pointer; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(217,168,60,0.5); } 50% { box-shadow: 0 0 0 6px rgba(217,168,60,0); } }
   .p-name { font-weight: bold; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .p-stats { display: flex; justify-content: space-between; font-size: 11px; color: #a5d6a7; margin-top: 3px; }
+  .p-stats { display: flex; justify-content: space-between; font-size: 11px; color: #9db6d4; margin-top: 3px; }
 
   .center-table {
-    width: 100%; max-width: 340px; z-index: 15;
+    width: 100%; max-width: 360px; z-index: 15;
     display: flex; flex-direction: column; gap: 8px; padding: 0 6px;
   }
   .log-box {
-    background: rgba(11, 36, 28, 0.94); border: 1px solid #2e7d32; border-radius: 10px;
+    background: rgba(8,15,26,0.92); border: 1px solid rgba(242,193,78,0.4); border-radius: 10px;
     padding: 8px 10px; text-align: center; font-size: 13px; line-height: 1.35;
     min-height: 48px; display: flex; align-items: center; justify-content: center;
-    margin: 0 0 6px 0;
+    margin: 0 0 6px 0; color: #dfe8f2;
   }
-  .action-panel { background: rgba(0, 0, 0, 0.68); border-radius: 12px; padding: 10px; border: 1px solid rgba(255,255,255,0.14); }
-  .panel-title { font-size: 12px; color: #ffd54f; margin-bottom: 6px; text-align: center; font-weight: bold; }
+  .action-panel {
+    background: linear-gradient(170deg, rgba(16,29,47,0.94), rgba(8,15,26,0.94));
+    border-radius: 12px; padding: 10px; border: 1px solid rgba(242,193,78,0.35);
+    box-shadow: 0 8px 22px rgba(0,0,0,0.5);
+  }
+  .panel-title { font-size: 12px; color: #f2c14e; margin-bottom: 6px; text-align: center; font-weight: bold; }
   .grid-ranks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
   .grid-suits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .grid-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .choice-btn {
-    padding: 8px 2px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);
-    background: #1b4d3e; color: #fff; font-weight: bold; font-size: 14px; cursor: pointer;
+    padding: 8px 2px; border-radius: 8px; border: 1px solid rgba(242,193,78,0.25);
+    background: rgba(20,36,58,0.9); color: #fff; font-weight: bold; font-size: 14px; cursor: pointer;
   }
-  .choice-btn.in-hand { border-color: #ffd54f; background: #26634f; }
+  .choice-btn.in-hand { border-color: #f2c14e; background: rgba(242,193,78,0.22); }
   .choice-btn:disabled { opacity: 0.25; cursor: not-allowed; }
 
+  /* Панель ставки: кубики-кнопки и подсказки */
+  .bid-preview {
+    text-align: center; font-size: 18px; font-weight: bold; color: #f2c14e;
+    letter-spacing: 1px; margin: 2px 0 8px 0; text-shadow: 0 2px 6px rgba(0,0,0,0.6);
+  }
+  .face-grid { display: flex; gap: 7px; justify-content: center; }
+  .face-btn {
+    width: 42px; height: 42px; border-radius: 9px; border: 2px solid rgba(242,193,78,0.35);
+    background: linear-gradient(160deg, #f7f2df, #ded4b8); padding: 6px; cursor: pointer;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.5), inset 0 -2px 4px rgba(0,0,0,0.12);
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .face-btn:active { transform: scale(0.94); }
+  .face-btn.sel { border-color: #f2c14e; background: linear-gradient(160deg, #ffe9a8, #f2c14e); box-shadow: 0 0 0 2px #f2c14e, 0 4px 10px rgba(0,0,0,0.5); }
+  .face-btn:disabled { opacity: 0.22; cursor: not-allowed; box-shadow: none; }
+  .face-btn .pips { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); width: 100%; height: 100%; }
+  .face-btn .pip { background: #263043; }
+  .face-btn.ace .pip, .die .pip.ace { background: #b3282d; }
+  .hint-line { font-size: 11.5px; text-align: center; margin-top: 7px; min-height: 15px; color: #9db6d4; line-height: 1.3; }
+  .hint-line.warn { color: #ff9a8a; font-weight: 600; }
+
   .answer-banner {
-    background: #1d3557; border: 2px solid #ffd54f; border-radius: 12px;
+    background: linear-gradient(170deg, rgba(16,29,47,0.95), rgba(8,15,26,0.95));
+    border: 2px solid #f2c14e; border-radius: 12px;
     padding: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.6);
   }
   .answer-text { font-size: 13px; text-align: center; margin-bottom: 8px; font-weight: 600; }
   .answer-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
-  .hand-zone { background: rgba(0, 0, 0, 0.35); border-radius: 12px; padding: 8px; z-index: 20; }
-  .hand-header { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; color: #c8e6c9; }
+  .hand-zone {
+    background: linear-gradient(170deg, rgba(16,29,47,0.75), rgba(8,15,26,0.8));
+    border: 1px solid rgba(242,193,78,0.3); border-radius: 12px; padding: 8px; z-index: 20;
+  }
+  .hand-header { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; color: #cfe0f2; }
   .lobby-list { list-style: none; padding: 0; margin: 10px 0; max-height: 190px; overflow-y: auto; }
-  .lobby-list li { background: rgba(255,255,255,0.08); padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
-  .code-display { font-size: 30px; font-weight: bold; letter-spacing: 6px; text-align: center; color: #ffd54f; background: #0d2b22; padding: 8px; border-radius: 10px; margin: 8px 0; }
+  .lobby-list li { background: rgba(255,255,255,0.07); border: 1px solid rgba(242,193,78,0.15); padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+  .code-display { font-size: 30px; font-weight: bold; letter-spacing: 6px; text-align: center; color: #f2c14e; background: rgba(8,15,26,0.9); border: 1px solid rgba(242,193,78,0.35); padding: 8px; border-radius: 10px; margin: 8px 0; }
 
   .game-over-overlay {
     position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(0,0,0,0.82); z-index: 1000;
+    background: rgba(4,9,16,0.85); z-index: 1000;
     display: none;
     align-items: center; justify-content: center;
     padding: 20px;
   }
 
-  /* --- Перудо: кости --- */
+  /* --- Кости --- */
   .dice-wrap { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 4px; max-height: 110px; overflow-y: auto; }
   .die {
-    width: 44px; height: 44px; background: #fdfdf5; border-radius: 9px;
+    width: 44px; height: 44px; background: linear-gradient(160deg, #f7f2df, #ded4b8); border-radius: 9px;
     box-shadow: 0 2px 5px rgba(0,0,0,0.45), inset 0 -2px 4px rgba(0,0,0,0.12);
     padding: 7px; transition: transform 0.2s, box-shadow 0.2s;
   }
   .die .pips { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); width: 100%; height: 100%; }
-  .pip { width: 7px; height: 7px; border-radius: 50%; background: #b3282d; align-self: center; justify-self: center; }
-  .die.highlight { transform: translateY(-5px); box-shadow: 0 0 0 2px #ffd54f, 0 5px 10px rgba(0,0,0,0.5); }
+  .pip { width: 7px; height: 7px; border-radius: 50%; background: #263043; align-self: center; justify-self: center; }
+  .die.highlight { transform: translateY(-5px); box-shadow: 0 0 0 2px #f2c14e, 0 5px 10px rgba(0,0,0,0.5); }
   .die-sm { width: 25px; height: 25px; border-radius: 6px; padding: 3px; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
   .die-sm .pip { width: 4px; height: 4px; }
-  .bid-strip {
-    background: rgba(255, 213, 79, 0.14); border: 1px solid rgba(255,213,79,0.5);
-    border-radius: 10px; padding: 8px 10px; text-align: center;
-    font-size: 14px; font-weight: bold; color: #ffd54f; z-index: 15;
+  .die-sm .pip { background: #263043; }
+
+  /* Встряхивание стакана */
+  @keyframes shakeCup {
+    0% { transform: rotate(0deg) translate(0, 0); }
+    12% { transform: rotate(-8deg) translate(-3px, 2px); }
+    26% { transform: rotate(7deg) translate(3px, -2px); }
+    40% { transform: rotate(-6deg) translate(-3px, 1px); }
+    55% { transform: rotate(5deg) translate(2px, -1px); }
+    70% { transform: rotate(-3deg) translate(-1px, 1px); }
+    85% { transform: rotate(2deg) translate(1px, 0); }
+    100% { transform: rotate(0deg) translate(0, 0); }
   }
-  .bid-controls { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0; }
+  .shake { animation: shakeCup 0.5s ease-in-out 2; }
+
+  .bid-strip {
+    background: rgba(242,193,78,0.12); border: 1px solid rgba(242,193,78,0.55);
+    border-radius: 10px; padding: 8px 10px; text-align: center;
+    font-size: 14px; font-weight: bold; color: #f2c14e; z-index: 15;
+  }
+  .bid-controls { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 6px 0; }
   .step-btn {
-    width: 46px; height: 40px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.25);
-    background: #1b4d3e; color: #fff; font-size: 20px; font-weight: bold; cursor: pointer;
+    width: 46px; height: 42px; border-radius: 9px; border: 1px solid rgba(242,193,78,0.35);
+    background: linear-gradient(180deg, #22395c, #16283f); color: #fff; font-size: 20px; font-weight: bold; cursor: pointer;
   }
   .step-btn:active { transform: scale(0.95); }
-  .bid-count { min-width: 54px; text-align: center; font-size: 24px; font-weight: bold; color: #ffd54f; }
+  .bid-count { min-width: 54px; text-align: center; font-size: 24px; font-weight: bold; color: #f2c14e; }
   .reveal-dice-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center; }
   .answer-text { font-size: 13px; text-align: center; margin-bottom: 8px; font-weight: 600; }
 </style>
@@ -160,7 +209,7 @@
       <button type="button" id="btn-share-bot" class="btn btn-tg">🔗 Отправить игру другу</button>
     </div>
   </div>
-  <div class="version-label">Версия 0.7.1</div>
+  <div class="version-label">Версия 0.8.0</div>
 </div>
 
 <div id="screen-mp-menu" class="screen">
@@ -192,7 +241,7 @@
 
     <button type="button" id="btn-back-menu" class="btn btn-secondary">← Назад в меню</button>
   </div>
-  <div class="version-label">Версия 0.7.1</div>
+  <div class="version-label">Версия 0.8.0</div>
 </div>
 
 <div id="screen-lobby" class="screen">
@@ -215,7 +264,7 @@
 
     <button type="button" id="btn-leave-lobby" class="btn btn-danger" style="margin-top: 10px;">Выйти</button>
   </div>
-  <div class="version-label">Версия 0.7.1</div>
+  <div class="version-label">Версия 0.8.0</div>
 </div>
 
 <div id="screen-game" class="screen">
@@ -273,7 +322,7 @@ const FACES = [1, 2, 3, 4, 5, 6];
 const BOT_DELAY = 2600;
 const BOT_STEP_DELAY = 2200;
 const MAX_PLAYERS = 5;
-const GAME_VERSION = '0.7.1';
+const GAME_VERSION = '0.8.0';
 const ROOM_CODE_LENGTH = 5;
 const JOIN_TIMEOUT_MS = 30000;
 const HEARTBEAT_INTERVAL = 10000;
@@ -798,6 +847,7 @@ function buildStatePayload(peerId) {
     roundNum: state.roundNum,
     reveal: state.reveal,
     maputo: state.maputo,
+    shakeKey: state.shakeKey || 0,
     log: document.getElementById('game-log').innerText
   };
 }
@@ -1096,12 +1146,15 @@ const FACE_PIPS = {
   1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]
 };
 
-function dieHTML(value, extraCls) {
+function pipsHTML(value) {
   const cells = [];
   for (let i = 0; i < 9; i++) {
     cells.push(FACE_PIPS[value].indexOf(i) >= 0 ? '<span class="pip"></span>' : '<span></span>');
   }
-  return '<div class="die ' + (extraCls || '') + '"><div class="pips">' + cells.join('') + '</div></div>';
+  return cells.join('');
+}
+function dieHTML(value, extraCls) {
+  return '<div class="die ' + (extraCls || '') + '"><div class="pips">' + pipsHTML(value) + '</div></div>';
 }
 
 function bidText(bid) {
@@ -1188,6 +1241,7 @@ function startRound(starterIdx) {
   state.currentBid = null;
   state.reveal = null;
   uiBid = null;
+  state.shakeKey = (state.shakeKey || 0) + 1;
 
   // Каждый игрок встряхивает стакан: кости видит только он сам
   state.players.forEach(p => {
@@ -1465,6 +1519,7 @@ function applyGuestPayload(data) {
     state.roundNum = data.roundNum;
     state.reveal = data.reveal;
     state.maputo = !!data.maputo;
+    state.shakeKey = data.shakeKey || 0;
     if (state.step !== 'BID' || !state.currentBid) uiBid = null;
     document.getElementById('game-log').innerText = data.log;
     showScreen('screen-game');
@@ -1591,7 +1646,11 @@ function renderGame() {
     qtyRow.className = 'bid-controls';
     const minusBtn = document.createElement('button');
     minusBtn.type = 'button'; minusBtn.className = 'step-btn'; minusBtn.innerText = '−';
-    minusBtn.onclick = () => { uiBid.count = Math.max(1, uiBid.count - 1); haptic('light'); renderGame(); };
+    minusBtn.onclick = () => {
+      const minC = minimalRaiseCount(state.currentBid, uiBid.face);
+      uiBid.count = Math.max(minC || 1, uiBid.count - 1);
+      haptic('light'); renderGame();
+    };
     const countEl = document.createElement('span');
     countEl.className = 'bid-count'; countEl.innerText = uiBid.count;
     const plusBtn = document.createElement('button');
@@ -1600,12 +1659,21 @@ function renderGame() {
     qtyRow.appendChild(minusBtn); qtyRow.appendChild(countEl); qtyRow.appendChild(plusBtn);
     turnChoices.appendChild(qtyRow);
 
+    // Живое превью ставки
+    const preview = document.createElement('div');
+    preview.className = 'bid-preview';
+    preview.innerText = `Ваша ставка: ${uiBid.count} × ${uiBid.face}`;
+    turnChoices.appendChild(preview);
+
+    // Грани — как настоящие кубики в один ряд
     const grid = document.createElement('div');
-    grid.className = 'grid-ranks';
+    grid.className = 'face-grid';
     FACES.forEach(f => {
       const btn = document.createElement('button');
-      btn.className = 'choice-btn' + (uiBid.face === f ? ' in-hand' : '');
-      btn.innerText = f === 1 ? '1 🃏' : String(f);
+      btn.type = 'button';
+      btn.className = 'face-btn' + (uiBid.face === f ? ' sel' : '') + (f === 1 ? ' ace' : '');
+      btn.innerHTML = '<div class="pips">' + pipsHTML(f) + '</div>';
+      btn.setAttribute('aria-label', 'Грань ' + f);
       if (!state.currentBid && f === 1) btn.disabled = true;
       if (state.maputo && state.currentBid && f !== state.currentBid.face) btn.disabled = true;
       btn.onclick = () => {
@@ -1618,6 +1686,31 @@ function renderGame() {
       grid.appendChild(btn);
     });
     turnChoices.appendChild(grid);
+
+    // Подсказка: что можно и сколько минимум нужно
+    const hint = document.createElement('div');
+    hint.className = 'hint-line';
+    const selMin = minimalRaiseCount(state.currentBid, uiBid.face);
+    const selOk = isValidRaise(state.currentBid, uiBid.count, uiBid.face);
+    if (!state.currentBid) {
+      hint.innerText = state.maputo
+        ? '🐍 Мапуто: первая ставка — любая грань, кроме единиц. После неё номинал зафиксируется.'
+        : 'Первый ход: любая грань, кроме единиц. 1 — джокер, считается за любую грань.';
+    } else if (state.maputo) {
+      hint.innerText = `🐍 Мапуто: номинал «${state.currentBid.face}» зафиксирован — меняйте только количество (минимум ${Math.max(selMin || 1, 1)}).`;
+    } else if (!selOk && selMin && uiBid.count < selMin) {
+      hint.className = 'hint-line warn';
+      hint.innerText = `Мало! Минимум для «${uiBid.face}»: ${selMin} — поднимите количество кнопкой +`;
+    } else if (!selOk) {
+      hint.className = 'hint-line warn';
+      hint.innerText = 'Такую заявку сделать нельзя: поднимите количество или возьмите номинал выше.';
+    } else if (state.currentBid && uiBid.face === state.currentBid.face && uiBid.count === state.currentBid.count) {
+      hint.innerText = 'Та же ставка невозможна — поднимите количество или номинал.';
+      hint.className = 'hint-line warn';
+    } else {
+      hint.innerText = 'Можно заявлять: больше количество (любая грань) или тот же количество с номиналом выше.';
+    }
+    turnChoices.appendChild(hint);
 
     const actRow = document.createElement('div');
     actRow.style.display = 'grid';
@@ -1652,6 +1745,11 @@ function renderGame() {
 
   const bidFace = state.currentBid ? state.currentBid.face : null;
   const diceWrap = document.getElementById('my-dice');
+  if (window.__shakeSeen !== state.shakeKey) {
+    window.__shakeSeen = state.shakeKey;
+    diceWrap.classList.add('shake');
+    setTimeout(() => diceWrap.classList.remove('shake'), 1200);
+  }
   diceWrap.innerHTML = '';
   (me.dice || []).forEach(v => {
     const wrap = document.createElement('div');
