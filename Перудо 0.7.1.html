@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Перудо — Игра в кости</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 10px;
+    background: #143d30; color: #fff;
+    display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+  }
+  .screen { display: none; flex-direction: column; width: 100%; max-width: 520px; margin: 0 auto; height: 100%; }
+  .screen.active { display: flex; }
+  .version-label {
+    position: fixed; right: 12px; bottom: 10px;
+    font-size: 12px; color: rgba(255,255,255,0.65);
+    background: rgba(0,0,0,0.22); padding: 5px 9px;
+    border-radius: 8px; pointer-events: none;
+  }
+
+  .card-box { background: rgba(0, 0, 0, 0.28); border-radius: 14px; padding: 16px; border: 1px solid rgba(255,255,255,0.1); margin: auto 0; }
+  h1 { text-align: center; margin: 4px 0; font-size: 26px; color: #ffd54f; }
+  .subtitle { text-align: center; font-size: 13px; color: #a5d6a7; margin-bottom: 12px; }
+  label { display: block; font-size: 13px; color: #c8e6c9; margin-bottom: 6px; font-weight: 600; }
+  input, select {
+    width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #4caf50;
+    background: #0d2b22; color: #fff; font-size: 16px; margin-bottom: 12px; outline: none;
+  }
+  .btn {
+    width: 100%; padding: 14px; border: none; border-radius: 10px;
+    font-size: 16px; font-weight: bold; cursor: pointer; transition: opacity 0.15s, transform 0.1s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .btn-primary { background: #2e7d32; color: #fff; box-shadow: 0 3px 0 #1b5e20; }
+  .btn-accent { background: #ff9800; color: #111; box-shadow: 0 3px 0 #e65100; }
+  .btn-tg { background: #2481cc; color: #fff; box-shadow: 0 3px 0 #165a91; }
+  .btn-secondary { background: rgba(255,255,255,0.12); color: #fff; }
+  .btn-danger { background: #c62828; color: #fff; }
+  .btn-sm { padding: 7px 11px; font-size: 12px; width: auto; }
+
+  .arena {
+    position: relative; flex: 1; display: flex; flex-direction: column;
+    justify-content: center; align-items: center; min-height: 250px; margin: 4px 0;
+  }
+  #opponents-layer {
+    position: absolute; inset: 0; z-index: 10;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: auto auto; align-content: space-between;
+    gap: 5px; pointer-events: none;
+  }
+  .player-badge {
+    position: relative; width: auto; min-width: 0; padding: 5px 4px;
+    background: rgba(0, 0, 0, 0.45); border-radius: 10px;
+    border: 2px solid rgba(255,255,255,0.14); transition: all 0.25s;
+    pointer-events: auto;
+  }
+  .player-badge.active-turn { border-color: #ffd54f; background: rgba(255, 213, 79, 0.2); }
+  .player-badge.selectable { border-color: #4caf50; cursor: pointer; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(76,175,80,0.5); } 50% { box-shadow: 0 0 0 6px rgba(76,175,80,0); } }
+  .p-name { font-weight: bold; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-stats { display: flex; justify-content: space-between; font-size: 11px; color: #a5d6a7; margin-top: 3px; }
+
+  .center-table {
+    width: 100%; max-width: 340px; z-index: 15;
+    display: flex; flex-direction: column; gap: 8px; padding: 0 6px;
+  }
+  .log-box {
+    background: rgba(11, 36, 28, 0.94); border: 1px solid #2e7d32; border-radius: 10px;
+    padding: 8px 10px; text-align: center; font-size: 13px; line-height: 1.35;
+    min-height: 48px; display: flex; align-items: center; justify-content: center;
+    margin: 0 0 6px 0;
+  }
+  .action-panel { background: rgba(0, 0, 0, 0.68); border-radius: 12px; padding: 10px; border: 1px solid rgba(255,255,255,0.14); }
+  .panel-title { font-size: 12px; color: #ffd54f; margin-bottom: 6px; text-align: center; font-weight: bold; }
+  .grid-ranks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .grid-suits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .grid-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .choice-btn {
+    padding: 8px 2px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);
+    background: #1b4d3e; color: #fff; font-weight: bold; font-size: 14px; cursor: pointer;
+  }
+  .choice-btn.in-hand { border-color: #ffd54f; background: #26634f; }
+  .choice-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+
+  .answer-banner {
+    background: #1d3557; border: 2px solid #ffd54f; border-radius: 12px;
+    padding: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+  }
+  .answer-text { font-size: 13px; text-align: center; margin-bottom: 8px; font-weight: 600; }
+  .answer-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .hand-zone { background: rgba(0, 0, 0, 0.35); border-radius: 12px; padding: 8px; z-index: 20; }
+  .hand-header { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; color: #c8e6c9; }
+  .lobby-list { list-style: none; padding: 0; margin: 10px 0; max-height: 190px; overflow-y: auto; }
+  .lobby-list li { background: rgba(255,255,255,0.08); padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+  .code-display { font-size: 30px; font-weight: bold; letter-spacing: 6px; text-align: center; color: #ffd54f; background: #0d2b22; padding: 8px; border-radius: 10px; margin: 8px 0; }
+
+  .game-over-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.82); z-index: 1000;
+    display: none;
+    align-items: center; justify-content: center;
+    padding: 20px;
+  }
+
+  /* --- Перудо: кости --- */
+  .dice-wrap { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 4px; max-height: 110px; overflow-y: auto; }
+  .die {
+    width: 44px; height: 44px; background: #fdfdf5; border-radius: 9px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.45), inset 0 -2px 4px rgba(0,0,0,0.12);
+    padding: 7px; transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .die .pips { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); width: 100%; height: 100%; }
+  .pip { width: 7px; height: 7px; border-radius: 50%; background: #b3282d; align-self: center; justify-self: center; }
+  .die.highlight { transform: translateY(-5px); box-shadow: 0 0 0 2px #ffd54f, 0 5px 10px rgba(0,0,0,0.5); }
+  .die-sm { width: 25px; height: 25px; border-radius: 6px; padding: 3px; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+  .die-sm .pip { width: 4px; height: 4px; }
+  .bid-strip {
+    background: rgba(255, 213, 79, 0.14); border: 1px solid rgba(255,213,79,0.5);
+    border-radius: 10px; padding: 8px 10px; text-align: center;
+    font-size: 14px; font-weight: bold; color: #ffd54f; z-index: 15;
+  }
+  .bid-controls { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0; }
+  .step-btn {
+    width: 46px; height: 40px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.25);
+    background: #1b4d3e; color: #fff; font-size: 20px; font-weight: bold; cursor: pointer;
+  }
+  .step-btn:active { transform: scale(0.95); }
+  .bid-count { min-width: 54px; text-align: center; font-size: 24px; font-weight: bold; color: #ffd54f; }
+  .reveal-dice-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center; }
+  .answer-text { font-size: 13px; text-align: center; margin-bottom: 8px; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div id="screen-menu" class="screen active">
+  <div class="card-box">
+    <h1>🎲 Перудо</h1>
+    <div class="subtitle">Кости в стакане • единицы — джокеры • 2–5 игроков</div>
+
+    <label for="player-nick">Ваш никнейм:</label>
+    <input type="text" id="player-nick" placeholder="Введите имя" maxlength="16">
+
+    <label for="solo-count">Количество игроков (в соло с ботами, по 5 костей каждому):</label>
+    <select id="solo-count">
+      <option value="2">2 игрока</option>
+      <option value="3" selected>3 игрока</option>
+      <option value="4">4 игрока</option>
+      <option value="5">5 игроков</option>
+    </select>
+
+    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 6px;">
+      <button type="button" id="btn-start-solo" class="btn btn-primary">🎮 Одиночная игра (с ботами)</button>
+      <button type="button" id="btn-open-mp" class="btn btn-accent">🌐 Мультиплеер (с разных телефонов)</button>
+      <button type="button" id="btn-share-bot" class="btn btn-tg">🔗 Отправить игру другу</button>
+    </div>
+  </div>
+  <div class="version-label">Версия 0.7.1</div>
+</div>
+
+<div id="screen-mp-menu" class="screen">
+  <div class="card-box">
+    <h1>🌐 Онлайн-игра</h1>
+    <div class="subtitle">Подключайтесь по 5-значному коду (от 2 до 5 человек)</div>
+
+    <label for="mp-mode">Режим подключения:</label>
+    <select id="mp-mode">
+      <option value="online" selected>Интернет (любые сети)</option>
+      <option value="lan">LAN — одна Wi-Fi сеть (быстрее)</option>
+    </select>
+    <div id="mp-mode-hint" style="font-size:12px; color:#a5d6a7; margin:-6px 0 12px 0;">Обычный режим: играет из любых сетей, где есть интернет.</div>
+
+    <label for="mp-signal">Сеть сигнализации:</label>
+    <select id="mp-signal">
+      <option value="nostr">Nostr (по умолчанию)</option>
+      <option value="mqtt">MQTT-брокеры</option>
+      <option value="torrent">BitTorrent-трекеры</option>
+    </select>
+    <div id="mp-signal-hint" style="font-size:12px; color:#a5d6a7; margin:-6px 0 12px 0;">Сеть, через которую телефоны находят друг друга. Если комната не создаётся — смените её здесь.</div>
+
+    <button type="button" id="btn-create-room" class="btn btn-primary" style="margin-bottom: 14px;">➕ Создать комнату</button>
+
+    <label for="join-code">Или введите 5-значный код друга:</label>
+    <input type="text" inputmode="numeric" id="join-code" placeholder="Например: 48193" maxlength="5">
+    <button type="button" id="btn-join-room" class="btn btn-accent" style="margin-bottom: 8px;">🚪 Войти в комнату</button>
+    <div id="mp-status" style="text-align:center; font-size:13px; color:#ffd54f; min-height:20px; margin-bottom:8px;"></div>
+
+    <button type="button" id="btn-back-menu" class="btn btn-secondary">← Назад в меню</button>
+  </div>
+  <div class="version-label">Версия 0.7.1</div>
+</div>
+
+<div id="screen-lobby" class="screen">
+  <div class="card-box">
+    <h1>Комната</h1>
+    <div class="subtitle">Ждём подключения игроков (от 2 до 5)</div>
+    <div id="lobby-code" class="code-display">-----</div>
+    <div id="relay-status" style="font-size:12px; color:#a5d6a7; text-align:center; margin:-2px 0 10px 0;"></div>
+
+    <button type="button" id="btn-invite-room" class="btn btn-tg" style="margin-bottom: 10px;">📨 Пригласить друга (с кодом)</button>
+
+    <label>Участники (<span id="lobby-count">1</span>/5):</label>
+    <ul id="lobby-players" class="lobby-list"></ul>
+
+    <div id="host-controls" style="display:none; flex-direction: column; gap: 8px;">
+      <button type="button" id="btn-add-bot" class="btn btn-secondary">🤖 + Добавить бота</button>
+      <button type="button" id="btn-start-mp" class="btn btn-primary">🚀 Начать игру</button>
+    </div>
+    <div id="guest-wait" class="subtitle" style="display:none; margin-top:10px;">Ожидаем, когда создатель запустит игру...</div>
+
+    <button type="button" id="btn-leave-lobby" class="btn btn-danger" style="margin-top: 10px;">Выйти</button>
+  </div>
+  <div class="version-label">Версия 0.7.1</div>
+</div>
+
+<div id="screen-game" class="screen">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <span style="font-size:12px; color:#a5d6a7;" id="dice-info">Кубиков в игре: —</span>
+    <button type="button" id="btn-quit-game" class="btn btn-danger btn-sm">Выйти</button>
+  </div>
+
+  <div class="arena" id="arena-container">
+    <div id="opponents-layer"></div>
+
+    <div class="center-table">
+      <div id="bid-strip" class="bid-strip" style="display:none;"></div>
+
+      <div id="reveal-panel" class="action-panel" style="display:none;">
+        <div class="panel-title">🖐 Стаканы вскрыты!</div>
+        <div id="reveal-body"></div>
+      </div>
+
+      <div id="turn-panel" class="action-panel" style="display:none;">
+        <div id="turn-prompt" class="panel-title">Ваша ставка</div>
+        <div id="turn-choices"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Лог игры внизу -->
+  <div id="game-log" class="log-box">Подготовка стаканов...</div>
+
+  <div id="my-hand-zone" class="hand-zone">
+    <div class="hand-header">
+      <span id="my-name-label">Вы</span>
+      <span>Кубиков: <strong id="my-dice-count" style="color:#ffd54f;">5</strong></span>
+    </div>
+    <div id="my-dice" class="dice-wrap"></div>
+  </div>
+</div>
+
+<!-- Оверлей окончания игры -->
+<div id="game-over-overlay" class="game-over-overlay">
+  <div class="card-box" style="width: 100%; max-width: 380px;">
+    <h1 style="margin-top: 0;">🏆 Игра окончена!</h1>
+    <div id="game-over-text" style="text-align: center; font-size: 15px; margin-bottom: 16px; line-height: 1.4;"></div>
+    <div id="game-over-buttons" style="display: flex; flex-direction: column; gap: 10px;">
+      <button type="button" id="btn-play-again" class="btn btn-primary">🔄 Играть заново</button>
+      <button type="button" id="btn-game-over-menu" class="btn btn-secondary">← В главное меню</button>
+    </div>
+    <div id="game-over-waiting" class="subtitle" style="display: none; margin-top: 12px;">⏳ Ожидаем, когда создатель комнаты перезапустит игру...</div>
+  </div>
+</div>
+
+<script>
+const DICE_PER_PLAYER = 5;
+const FACES = [1, 2, 3, 4, 5, 6];
+const BOT_DELAY = 2600;
+const BOT_STEP_DELAY = 2200;
+const MAX_PLAYERS = 5;
+const GAME_VERSION = '0.7.1';
+const ROOM_CODE_LENGTH = 5;
+const JOIN_TIMEOUT_MS = 30000;
+const HEARTBEAT_INTERVAL = 10000;
+const HEARTBEAT_TIMEOUT = 35000;
+
+// ---------- Сеть: Trystero (сигналинг через сеть Nostr, данные — напрямую P2P) ----------
+
+const TRYSTERO_APP_ID = 'perudo-tg';
+const ROOM_PREFIX = 'perudo-tg-';
+const TRYSTERO_ACTION = 'perudo-data';
+// Версия зафиксирована: API между версиями менялся, пин гарантирует совместимость.
+const TRYSTERO_VERSION = '0.23.0';
+const CDN_LOAD_TIMEOUT = 12000;
+
+// Два независимых источника модулей: esm.run (jsDelivr) и esm.sh (другая инфраструктура).
+// Если сеть режет один домен, пробуем второй.
+const SIGNAL_SOURCES = {
+  nostr: [
+    'https://esm.run/trystero@' + TRYSTERO_VERSION,
+    'https://esm.sh/trystero@' + TRYSTERO_VERSION
+  ],
+  mqtt: [
+    'https://esm.run/@trystero-p2p/mqtt@' + TRYSTERO_VERSION,
+    'https://esm.sh/@trystero-p2p/mqtt@' + TRYSTERO_VERSION
+  ],
+  torrent: [
+    'https://esm.run/@trystero-p2p/torrent@' + TRYSTERO_VERSION,
+    'https://esm.sh/@trystero-p2p/torrent@' + TRYSTERO_VERSION
+  ]
+};
+
+let signalNet = 'nostr';
+try { signalNet = localStorage.getItem('perudo-signal') || 'nostr'; } catch (e) {}
+if (!SIGNAL_SOURCES[signalNet]) signalNet = 'nostr';
+
+// LAN-режим: без STUN/TURN — только прямые host-кандидаты внутри одной Wi-Fi сети.
+// Обычный режим: встроенный STUN Trystero + открытый TURN openrelay (для продакшена лучше свой coturn).
+function getTrysteroConfig() {
+  const base = {
+    appId: TRYSTERO_APP_ID,
+    password: 'perudo-room'
+  };
+  if (lanMode) {
+    // LAN-режим: без внешних STUN/TURN — только прямые host-кандидаты внутри одной Wi-Fi сети.
+    base.rtcConfig = { iceServers: [] };
+    return base;
+  }
+  // Обычный режим: встроенный STUN Trystero + открытый TURN openrelay.
+  // В актуальных версиях Trystero настройки релеев сигнализации — в relayConfig.
+  base.relayConfig = signalNet === 'nostr' ? { redundancy: 4 } : { redundancy: 2 };
+  base.turnConfig = [{
+    urls: [
+      'turn:openrelay.metered.ca:80',
+      'turn:openrelay.metered.ca:443',
+      'turns:openrelay.metered.ca:443?transport=tcp'
+    ],
+    username: 'openrelayproject',
+    credential: 'openrelayproject'
+  }];
+  return base;
+}
+
+let trystLib = null;
+
+function importWithTimeout(url, ms) {
+  return Promise.race([
+    import(url),
+    new Promise((resolve, reject) => setTimeout(() => reject(new Error('cdn-timeout')), ms))
+  ]);
+}
+
+// Загрузка модуля с перебором независимых CDN и таймаутом: сеть, где домены
+// закрываются заглушками, больше не может «повесить» кнопку навсегда.
+async function loadTrystero(setStatus) {
+  if (trystLib) return trystLib;
+  const sources = SIGNAL_SOURCES[signalNet] || SIGNAL_SOURCES.nostr;
+  let lastErr = null;
+  for (let i = 0; i < sources.length; i++) {
+    if (setStatus) setStatus('Загружаем сетевой модуль (источник ' + (i + 1) + ' из ' + sources.length + ')...');
+    try {
+      trystLib = await importWithTimeout(sources[i], CDN_LOAD_TIMEOUT);
+      return trystLib;
+    } catch (e) {
+      lastErr = e;
+      trystLib = null;
+    }
+  }
+  throw lastErr || new Error('cdn-failed');
+}
+
+// Адаптер обработчиков: классические версии Trystero используют присваивание
+// room.onPeerJoin = fn, актуальные — вызов room.onPeerJoin(fn). Поддерживаем оба.
+function bindPeerHandler(room, name, cb) {
+  try {
+    if (typeof room[name] === 'function') room[name](cb);
+    else room[name] = cb;
+  } catch (e) {
+    try { room[name] = cb; } catch (e2) {}
+  }
+}
+
+// Адаптер действий: классические версии возвращают [send, get],
+// актуальные — объект { send, onMessage }. Поддерживаем оба.
+function bindAction(room, name, onMsg) {
+  const act = room.makeAction(name);
+  if (Array.isArray(act)) {
+    if (onMsg) act[1]((data, meta) => onMsg(data, meta));
+    return {
+      send: (data, target) => { try { act[0](data, target || null); } catch (e) {} }
+    };
+  }
+  if (onMsg) act.onMessage = (data, meta) => onMsg(data, meta);
+  return {
+    send: (data, target) => {
+      try {
+        if (target === undefined || target === null) act.send(data);
+        else act.send(data, { target: target });
+      } catch (e) {}
+    }
+  };
+}
+
+let tg = null;
+try {
+  if (window.Telegram && window.Telegram.WebApp) {
+    tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+  }
+} catch (e) {}
+
+function haptic(type = 'light') {
+  try {
+    if (tg && tg.HapticFeedback) {
+      if (type === 'success' || type === 'error') tg.HapticFeedback.notificationOccurred(type);
+      else tg.HapticFeedback.impactOccurred(type);
+    }
+  } catch (e) {}
+}
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+let state = {
+  mode: 'solo',
+  myId: 'p0',
+  myNick: 'Игрок',
+  players: [],
+  currentBid: null,
+  roundNum: 0,
+  reveal: null,
+  maputo: false,
+  turnIndex: 0,
+  step: 'IDLE',
+  gameStarted: false
+};
+
+let lanMode = false;
+let trystRoom = null;
+let trystAction = null;
+let connections = {};      // хост: trystero peerId -> {open, send()}
+let knownPeers = new Set();  // участники, увиденные через onPeerJoin/Leave
+let connLastSeen = {};     // хост: время последней активности каждого гостя
+let hostPeerId = null;     // гость: trystero peerId создателя комнаты
+let roomCode = '';
+let activeTimer = null;
+let joinRetryTimer = null;
+let joinProgressTimer = null;
+let hostHeartbeatTimer = null;
+let guestPingTimer = null;
+let relayStatusTimer = null;
+let lastHostSeen = 0;
+let joinedConfirmed = false;
+let closingIntentionally = false;
+
+// Список участников комнаты: сначала официальный getPeers(),
+// при его отсутствии — наш собственный учёт по событиям join/leave.
+function roomPeers() {
+  try {
+    if (trystRoom && typeof trystRoom.getPeers === 'function') {
+      const map = trystRoom.getPeers();
+      if (map && typeof map === 'object') return Object.keys(map);
+    }
+  } catch (e) {}
+  return Array.from(knownPeers);
+}
+
+function scheduleStep(fn, delay) {
+  if (activeTimer) clearTimeout(activeTimer);
+  activeTimer = setTimeout(() => {
+    activeTimer = null;
+    fn();
+  }, delay);
+}
+
+function clearAllTimers() {
+  if (activeTimer) { clearTimeout(activeTimer); activeTimer = null; }
+  if (joinRetryTimer) { clearInterval(joinRetryTimer); joinRetryTimer = null; }
+  if (joinProgressTimer) { clearInterval(joinProgressTimer); joinProgressTimer = null; }
+  if (relayStatusTimer) { clearInterval(relayStatusTimer); relayStatusTimer = null; }
+}
+
+function stopHostHeartbeat() {
+  if (hostHeartbeatTimer) { clearInterval(hostHeartbeatTimer); hostHeartbeatTimer = null; }
+}
+
+function stopGuestPing() {
+  if (guestPingTimer) { clearInterval(guestPingTimer); guestPingTimer = null; }
+}
+
+function generateRoomCode() {
+  const min = Math.pow(10, ROOM_CODE_LENGTH - 1);
+  const max = Math.pow(10, ROOM_CODE_LENGTH) - 1;
+  return String(Math.floor(min + Math.random() * (max - min + 1)));
+}
+
+// Безопасное закрытие: гасим обработчики старой комнаты, чтобы события
+// onPeerLeave от предыдущего сеанса не портили состояние новой игры.
+function detachTrystero() {
+  closingIntentionally = true;
+  if (trystAction) { try { trystAction.onMessage = null; } catch (e) {} }
+  // leave() сам отписывает обработчики событий комнаты
+  try { if (trystRoom) trystRoom.leave(); } catch (e) {}
+  trystRoom = null;
+  trystAction = null;
+  connections = {};
+  connLastSeen = {};
+  knownPeers = new Set();
+  hostPeerId = null;
+  setTimeout(() => { closingIntentionally = false; }, 0);
+}
+
+// ВАЖНО: НЕ рвём соединение при pagehide. На мобильных браузерах это событие
+// срабатывает при сворачивании игры (например, чтобы переслать код комнаты),
+// и комната умирала молча — отсюда «то пускает, то нет». Мёртвых участников
+// убирает heartbeat по таймауту, а при закрытии вкладки сработает onPeerLeave.
+
+window.addEventListener('DOMContentLoaded', () => {
+  const nickInput = document.getElementById('player-nick');
+  if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) {
+    nickInput.value = tg.initDataUnsafe.user.first_name;
+  }
+
+  document.getElementById('btn-start-solo').addEventListener('click', startSoloGame);
+  document.getElementById('btn-open-mp').addEventListener('click', () => {
+    document.getElementById('mp-status').innerText = '';
+    updateModeHint();
+    showScreen('screen-mp-menu');
+  });
+  document.getElementById('btn-back-menu').addEventListener('click', () => showScreen('screen-menu'));
+  document.getElementById('btn-share-bot').addEventListener('click', () => shareToTelegram(''));
+  document.getElementById('mp-mode').addEventListener('change', updateModeHint);
+  const signalSelect = document.getElementById('mp-signal');
+  signalSelect.value = signalNet;
+  signalSelect.addEventListener('change', () => {
+    signalNet = signalSelect.value;
+    try { localStorage.setItem('perudo-signal', signalNet); } catch (e) {}
+    updateSignalHint();
+    trystLib = null; // смену сети применяем при следующем подключении
+  });
+  updateSignalHint();
+  document.getElementById('btn-create-room').addEventListener('click', createOnlineRoom);
+  document.getElementById('btn-join-room').addEventListener('click', joinOnlineRoom);
+  document.getElementById('btn-invite-room').addEventListener('click', () => shareToTelegram(roomCode));
+  document.getElementById('btn-add-bot').addEventListener('click', addBotToLobby);
+  document.getElementById('btn-start-mp').addEventListener('click', startMultiplayerGame);
+  document.getElementById('btn-leave-lobby').addEventListener('click', leaveRoom);
+  document.getElementById('btn-quit-game').addEventListener('click', quitToMenu);
+
+  document.getElementById('btn-play-again').addEventListener('click', () => {
+    if (state.mode === 'guest') return;
+    haptic('medium');
+    initMatch();
+  });
+  document.getElementById('btn-game-over-menu').addEventListener('click', () => {
+    haptic('light');
+    quitToMenu();
+  });
+});
+
+function updateSignalHint() {
+  const hints = {
+    nostr: 'Nostr: сотни публичных релеев, самый надёжный вариант по умолчанию.',
+    mqtt: 'MQTT: публичные брокеры. Запасной путь, если Nostr-релеи недоступны.',
+    torrent: 'BitTorrent: публичные трекеры. Ещё один запасной путь сигнализации.'
+  };
+  const el = document.getElementById('mp-signal-hint');
+  if (el) el.innerText = hints[signalNet] || '';
+}
+
+function updateModeHint() {
+  lanMode = document.getElementById('mp-mode').value === 'lan';
+  document.getElementById('mp-mode-hint').innerText = lanMode
+    ? 'LAN-режим: оба телефона в одной Wi-Fi сети. Соединение быстрее и надёжнее. Интернет нужен хотя бы у создателя — для служебных данных.'
+    : 'Обычный режим: играет из любых сетей, где есть интернет.';
+}
+
+function getNick() {
+  const val = document.getElementById('player-nick').value.trim();
+  return val || 'Игрок';
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function setMpStatus(text) {
+  document.getElementById('mp-status').innerText = text;
+}
+
+function shareToTelegram(code) {
+  const botUrl = 'https://t.me/Sunducc_Bot';
+  const text = code
+    ? `Заходи играть в «Перудо»! Мой код комнаты: ${code}`
+    : `Сыграем в пиратскую игру в кости «Перудо» прямо в Telegram!`;
+  const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(botUrl)}&text=${encodeURIComponent(text)}`;
+  if (tg && tg.openTelegramLink) {
+    tg.openTelegramLink(shareUrl);
+  } else {
+    window.open(shareUrl, '_blank');
+  }
+}
+
+function startSoloGame() {
+  haptic('medium');
+  clearAllTimers();
+  state.mode = 'solo';
+  state.myId = 'p0';
+  state.myNick = getNick();
+  state.gameStarted = true;
+
+  const totalPlayers = parseInt(document.getElementById('solo-count').value, 10);
+  state.players = [{ id: 'p0', name: state.myNick, isBot: false, diceCount: 5, dice: [], eliminated: false }];
+  for (let i = 1; i < totalPlayers; i++) {
+    state.players.push({ id: 'p' + i, name: `Бот ${i}`, isBot: true, diceCount: 5, dice: [], eliminated: false });
+  }
+  initMatch();
+}
+
+// ---------- Хост ----------
+
+async function createOnlineRoom() {
+  haptic('medium');
+  clearAllTimers();
+  stopHostHeartbeat();
+  detachTrystero();
+  const btnCreate = document.getElementById('btn-create-room');
+  btnCreate.disabled = true;
+  setMpStatus('Подключаемся к сети сигнализации...');
+
+  state.mode = 'host';
+  state.myId = 'host';
+  state.myNick = getNick();
+  state.gameStarted = false;
+  roomCode = generateRoomCode();
+
+  state.players = [{ id: 'host', name: state.myNick, isBot: false, diceCount: 5, dice: [], eliminated: false }];
+
+  let lib;
+  try {
+    lib = await loadTrystero(setMpStatus);
+  } catch (e) {
+    btnCreate.disabled = false;
+    state.mode = 'solo';
+    setMpStatus('❌ Сетевой модуль не загрузился. Попробуйте сменить сеть сигнализации или другой интернет.');
+    return;
+  }
+
+  try {
+    trystRoom = lib.joinRoom(getTrysteroConfig(), ROOM_PREFIX + roomCode);
+  } catch (e) {
+    btnCreate.disabled = false;
+    state.mode = 'solo';
+    setMpStatus('❌ Не удалось создать комнату. Проверьте интернет и попробуйте ещё раз.');
+    return;
+  }
+
+  trystAction = bindAction(trystRoom, TRYSTERO_ACTION, (data, peerMeta) => {
+    const fromId = peerMeta && typeof peerMeta === 'object' ? peerMeta.peerId : peerMeta;
+    if (state.mode === 'host') handleHostData(fromId, data);
+  });
+
+  bindPeerHandler(trystRoom, 'onPeerJoin', pid => {
+    if (state.mode !== 'host') return;
+    knownPeers.add(pid);
+    if (!connections[pid]) connections[pid] = makeGuestConn(pid);
+    connLastSeen[pid] = Date.now();
+    // До старта игры сразу отдаём лобби — гость увидит комнату ещё до своего JOIN.
+    // Если игра уже идёт, вернувшемуся гостю состояние отдаст обработчик JOIN.
+    if (!state.gameStarted) {
+      sendToGuest(pid, { type: 'LOBBY', players: lobbyListPayload() });
+    }
+  });
+
+  bindPeerHandler(trystRoom, 'onPeerLeave', pid => {
+    if (state.mode !== 'host') return;
+    knownPeers.delete(pid);
+    handleGuestDeparture(pid);
+  });
+
+  btnCreate.disabled = false;
+  setMpStatus('');
+  document.getElementById('lobby-code').innerText = roomCode;
+  document.getElementById('host-controls').style.display = 'flex';
+  document.getElementById('guest-wait').style.display = 'none';
+  showScreen('screen-lobby');
+  renderLobby();
+  startHostHeartbeat();
+  startRelayStatus();
+}
+
+// Индикатор доступности релеев сигнализации: хост видит, доходит ли сеть вообще.
+// Работает только если библиотека отдаёт getRelaySockets(), иначе строка пустая.
+function startRelayStatus() {
+  const el = document.getElementById('relay-status');
+  if (el) el.innerText = 'Сеть сигнализации: подключаемся...';
+  relayStatusTimer = setInterval(() => {
+    const elNow = document.getElementById('relay-status');
+    if (!elNow || state.mode !== 'host') return;
+    try {
+      if (trystLib && typeof trystLib.getRelaySockets === 'function' && trystRoom) {
+        const sockets = trystLib.getRelaySockets() || {};
+        const list = Object.values(sockets);
+        if (!list.length) { elNow.innerText = ''; return; }
+        const open = list.filter(s => s && (
+          s.readyState === 1 ||
+          (s.ws && s.ws.readyState === 1) ||
+          s.readyState === 'open'
+        )).length;
+        elNow.innerText = 'Сеть сигнализации: ' + open + ' из ' + list.length + ' релеев подключены';
+      } else {
+        elNow.innerText = '';
+      }
+    } catch (e) {
+      elNow.innerText = '';
+    }
+  }, 3000);
+}
+
+function makeGuestConn(pid) {
+  return {
+    open: true,
+    send: obj => sendToGuest(pid, obj)
+  };
+}
+
+function lobbyListPayload() {
+  return state.players.map(p => ({ id: p.id, name: p.name, isBot: p.isBot }));
+}
+
+function sendToGuest(pid, obj) {
+  trystAction.send(obj, pid);
+}
+
+// Игрок ушёл или замолчал: до начала игры — удаляем из лобби,
+// после — превращаем в бота, чтобы партия не останавливалась.
+function handleGuestDeparture(pid) {
+  delete connections[pid];
+  const leftPlayer = state.players.find(p => p.id === pid);
+  if (!leftPlayer) return;
+
+  if (!state.gameStarted) {
+    state.players = state.players.filter(p => p.id !== pid);
+    broadcastLobby();
+  } else {
+    leftPlayer.isBot = true;
+    if (!leftPlayer.name.endsWith(' (Бот)')) {
+      leftPlayer.name = leftPlayer.name + ' (Бот)';
+    }
+    setLog(`⚠️ ${leftPlayer.name.replace(' (Бот)', '')} отключился. Его заменил бот.`);
+    if (state.players[state.turnIndex]?.id === leftPlayer.id && state.step !== 'REVEAL') {
+      startTurn();
+    } else {
+      syncState();
+    }
+  }
+}
+
+function startHostHeartbeat() {
+  stopHostHeartbeat();
+  hostHeartbeatTimer = setInterval(() => {
+    const now = Date.now();
+    Object.keys(connections).forEach(id => {
+      const c = connections[id];
+      if (!c || !c.open) return;
+      // До старта игры дублируем лобби: первая копия могла не дойти,
+      // пока канал данных только открывался.
+      if (!state.gameStarted) {
+        sendToGuest(id, { type: 'LOBBY', players: lobbyListPayload() });
+      }
+      sendToGuest(id, { type: 'PING' });
+      // Гость молчит дольше 35 сек — считаем его отключившимся
+      if (connLastSeen[id] && now - connLastSeen[id] > HEARTBEAT_TIMEOUT) {
+        handleGuestDeparture(id);
+      }
+    });
+  }, HEARTBEAT_INTERVAL);
+}
+
+function buildStatePayload(peerId) {
+  const sanitizedPlayers = state.players.map(p => ({
+    id: p.id,
+    name: p.name,
+    isBot: p.isBot,
+    diceCount: p.diceCount,
+    eliminated: p.eliminated,
+    dice: p.id === peerId ? p.dice : []
+  }));
+  return {
+    type: 'STATE',
+    players: sanitizedPlayers,
+    currentBid: state.currentBid,
+    turnIndex: state.turnIndex,
+    step: state.step,
+    roundNum: state.roundNum,
+    reveal: state.reveal,
+    maputo: state.maputo,
+    log: document.getElementById('game-log').innerText
+  };
+}
+
+function handleHostData(fromId, data) {
+  if (!data || !data.type) return;
+  connLastSeen[fromId] = Date.now();
+
+  if (data.type === 'PING') {
+    sendToGuest(fromId, { type: 'PONG' });
+    return;
+  }
+  if (data.type === 'PONG') return;
+
+  if (data.type === 'JOIN') {
+    const playerId = fromId;
+    if (!connections[playerId]) connections[playerId] = makeGuestConn(playerId);
+    connLastSeen[playerId] = Date.now();
+
+    const existing = state.players.find(p => p.id === playerId);
+    if (existing) {
+      // Возвращение гостя: если его место успел занять бот — возвращаем человека
+      if (existing.isBot) {
+        existing.isBot = false;
+        existing.name = data.nick || existing.name.replace(' (Бот)', '');
+      } else if (data.nick) {
+        existing.name = data.nick;
+      }
+      // После краткого разрыва сразу отдаём актуальное состояние
+      if (state.gameStarted) {
+        sendToGuest(playerId, buildStatePayload(playerId));
+      }
+      broadcastLobby();
+      return;
+    }
+
+    if (state.gameStarted || state.players.length >= MAX_PLAYERS) {
+      sendToGuest(playerId, { type: 'ROOM_FULL' });
+      return;
+    }
+
+    state.players.push({
+      id: playerId,
+      name: data.nick || 'Гость',
+      isBot: false,
+diceCount: 5,
+      dice: [],
+      eliminated: false
+    });
+    broadcastLobby();
+  } else if (data.type === 'ACTION') {
+    processHumanAction(fromId, data.action, data.payload);
+  }
+}
+
+// ---------- Гость ----------
+
+async function joinOnlineRoom() {
+  const rawCode = document.getElementById('join-code').value.replace(/\D/g, '');
+  if (rawCode.length !== ROOM_CODE_LENGTH) {
+    setMpStatus(`⚠️ Введите ровно ${ROOM_CODE_LENGTH} цифр кода комнаты`);
+    haptic('error');
+    return;
+  }
+
+  haptic('medium');
+  clearAllTimers();
+  stopGuestPing();
+  detachTrystero();
+  const btnJoin = document.getElementById('btn-join-room');
+  btnJoin.disabled = true;
+  setMpStatus('Подключаемся к комнате ' + rawCode + '...');
+
+  state.mode = 'guest';
+  state.myNick = getNick();
+  state.gameStarted = false;
+  roomCode = rawCode;
+  joinedConfirmed = false;
+  lastHostSeen = 0;
+
+  let lib;
+  try {
+    lib = await loadTrystero(setMpStatus);
+  } catch (e) {
+    btnJoin.disabled = false;
+    state.mode = 'solo';
+    setMpStatus('❌ Сетевой модуль не загрузился. Попробуйте сменить сеть сигнализации или другой интернет.');
+    return;
+  }
+
+  try {
+    trystRoom = lib.joinRoom(getTrysteroConfig(), ROOM_PREFIX + roomCode);
+  } catch (e) {
+    btnJoin.disabled = false;
+    state.mode = 'solo';
+    setMpStatus('❌ Не удалось подключиться к комнате. Проверьте код и интернет, попробуйте ещё раз.');
+    return;
+  }
+
+  state.myId = lib.selfId;
+
+  trystAction = bindAction(trystRoom, TRYSTERO_ACTION, (data, peerMeta) => {
+    const fromId = peerMeta && typeof peerMeta === 'object' ? peerMeta.peerId : peerMeta;
+    if (state.mode === 'guest') handleGuestMessage(fromId, data);
+  });
+
+  bindPeerHandler(trystRoom, 'onPeerJoin', pid => {
+    if (state.mode !== 'guest') return;
+    knownPeers.add(pid);
+    sendJoinTo(pid);
+  });
+  bindPeerHandler(trystRoom, 'onPeerLeave', pid => {
+    if (state.mode !== 'guest') return;
+    knownPeers.delete(pid);
+    if (pid === hostPeerId) guestLostConnection();
+  });
+
+  const joinStart = Date.now();
+  joinProgressTimer = setInterval(() => {
+    if (joinedConfirmed) { clearInterval(joinProgressTimer); joinProgressTimer = null; return; }
+    const elapsed = Math.floor((Date.now() - joinStart) / 1000);
+    if (elapsed >= JOIN_TIMEOUT_MS / 1000) {
+      guestFinishError(lanMode
+        ? '❌ Не удалось подключиться за 30 сек. Проверьте код, что оба устройства в одной Wi-Fi сети и у создателя есть интернет. Если не помогает — переключитесь на обычный режим.'
+        : '❌ Не удалось подключиться за 30 сек. Причины: код неверный, создатель закрыл комнату или сеть блокирует P2P-соединение. Попробуйте сменить Wi-Fi ↔ мобильный интернет, включить LAN-режим, если вы в одной сети, или создать комнату заново.');
+      return;
+    }
+    setMpStatus(`Подключаемся... осталось ~${Math.max(0, JOIN_TIMEOUT_MS / 1000 - elapsed)} с`);
+  }, 2000);
+
+  // Анонсируем себя всем участникам комнаты, пока не получим лобби от хоста
+  joinRetryTimer = setInterval(() => {
+    if (joinedConfirmed || !trystRoom) { clearInterval(joinRetryTimer); joinRetryTimer = null; return; }
+    roomPeers().forEach(sendJoinTo);
+  }, 2000);
+
+  startGuestPing();
+}
+
+function sendJoinTo(pid) {
+  trystAction.send({ type: 'JOIN', id: state.myId, nick: state.myNick }, pid);
+}
+
+function guestFinishError(message) {
+  clearAllTimers();
+  stopGuestPing();
+  detachTrystero();
+  document.getElementById('btn-join-room').disabled = false;
+  setMpStatus(message);
+}
+
+function guestLostConnection() {
+  if (closingIntentionally || !joinedConfirmed) return;
+  clearAllTimers();
+  stopGuestPing();
+  detachTrystero();
+  document.getElementById('game-over-overlay').style.display = 'none';
+  showScreen('screen-mp-menu');
+  setMpStatus('⚠️ Соединение с комнатой потеряно. Возможно, создатель закрыл игру. Нажмите «Войти в комнату», чтобы вернуться — место сохранится.');
+}
+
+function handleGuestMessage(fromId, data) {
+  if (!data || !data.type) return;
+
+  // Первое лобби в комнате всегда от хоста — запоминаем его peerId
+  if (!hostPeerId) {
+    if (data.type !== 'LOBBY' && data.type !== 'PING') return;
+    hostPeerId = fromId;
+  }
+  // Сообщения других гостей игнорируем: играем только через хоста
+  if (fromId !== hostPeerId) return;
+
+  lastHostSeen = Date.now();
+
+  if (data.type === 'PING') {
+    trystAction.send({ type: 'PONG' }, hostPeerId);
+    // Хост на связи, но лобби могло потеряться — досылаем JOIN,
+    // в ответ хост разошлёт лобби всем заново.
+    if (!joinedConfirmed) sendJoinTo(hostPeerId);
+    return;
+  }
+  if (data.type === 'PONG') return;
+
+  if (data.type === 'ROOM_FULL') {
+    guestFinishError('❌ В комнате уже максимум (5 игроков) или игра идёт.');
+    return;
+  }
+
+  if ((data.type === 'LOBBY' || data.type === 'STATE') && !joinedConfirmed) {
+    joinedConfirmed = true;
+    clearAllTimers();
+    document.getElementById('btn-join-room').disabled = false;
+    setMpStatus('');
+    document.getElementById('lobby-code').innerText = roomCode;
+    document.getElementById('host-controls').style.display = 'none';
+    document.getElementById('guest-wait').style.display = 'block';
+    showScreen('screen-lobby');
+  }
+  applyGuestPayload(data);
+}
+
+function startGuestPing() {
+  stopGuestPing();
+  guestPingTimer = setInterval(() => {
+    const now = Date.now();
+    if (trystRoom && hostPeerId && roomPeers().indexOf(hostPeerId) >= 0) {
+      trystAction.send({ type: 'PING' }, hostPeerId);
+    }
+    // Хост молчит дольше 35 сек — считаем соединение потерянным
+    if (joinedConfirmed && lastHostSeen && now - lastHostSeen > HEARTBEAT_TIMEOUT) {
+      guestLostConnection();
+    }
+  }, HEARTBEAT_INTERVAL);
+}
+
+// ---------- Лобби ----------
+
+function addBotToLobby() {
+  if (state.players.length >= MAX_PLAYERS) return;
+  haptic('light');
+  const botNum = state.players.filter(p => p.isBot).length + 1;
+  state.players.push({
+    id: 'bot_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    name: `Бот ${botNum}`,
+    isBot: true,
+diceCount: 5,
+    dice: [],
+    eliminated: false
+  });
+  broadcastLobby();
+}
+
+function broadcastLobby() {
+  renderLobby();
+  const list = state.players.map(p => ({ id: p.id, name: p.name, isBot: p.isBot }));
+  Object.values(connections).forEach(c => {
+    if (c && c.open) {
+      try { c.send({ type: 'LOBBY', players: list }); } catch (e) {}
+    }
+  });
+}
+
+function renderLobby() {
+  const ul = document.getElementById('lobby-players');
+  ul.innerHTML = '';
+  state.players.forEach((p, idx) => {
+    const li = document.createElement('li');
+    const roleBadge = idx === 0 ? '👑 ' : (p.isBot ? '🤖 ' : '👤 ');
+    li.innerHTML = `<span>${roleBadge}${esc(p.name)}</span><span>${p.id === state.myId ? '(Вы)' : ''}</span>`;
+    ul.appendChild(li);
+  });
+  document.getElementById('lobby-count').innerText = state.players.length;
+  document.getElementById('btn-start-mp').disabled = state.players.length < 2;
+  document.getElementById('btn-add-bot').disabled = state.players.length >= MAX_PLAYERS;
+}
+
+function startMultiplayerGame() {
+  if (state.players.length < 2) return;
+  haptic('medium');
+  state.gameStarted = true;
+  initMatch();
+}
+
+function leaveRoom() {
+  closingIntentionally = true;
+  clearAllTimers();
+  stopHostHeartbeat();
+  stopGuestPing();
+  detachTrystero();
+  connections = {};
+  connLastSeen = {};
+  hostPeerId = null;
+  document.getElementById('game-over-overlay').style.display = 'none';
+  showScreen('screen-menu');
+}
+
+function quitToMenu() {
+  clearAllTimers();
+  stopHostHeartbeat();
+  stopGuestPing();
+  state.step = 'GAME_OVER';
+  state.gameStarted = false;
+  detachTrystero();
+  connections = {};
+  connLastSeen = {};
+  hostPeerId = null;
+  document.getElementById('game-over-overlay').style.display = 'none';
+  showScreen('screen-menu');
+}
+
+// ---------- Игровая логика (Перудо) ----------
+
+let uiBid = null; // локальная черновая ставка для панели хода (не сетевое состояние)
+
+const FACE_PIPS = {
+  1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]
+};
+
+function dieHTML(value, extraCls) {
+  const cells = [];
+  for (let i = 0; i < 9; i++) {
+    cells.push(FACE_PIPS[value].indexOf(i) >= 0 ? '<span class="pip"></span>' : '<span></span>');
+  }
+  return '<div class="die ' + (extraCls || '') + '"><div class="pips">' + cells.join('') + '</div></div>';
+}
+
+function bidText(bid) {
+  if (!bid) return '';
+  return '«' + bid.count + ' × ' + bid.face + '»' + (bid.face === 1 && !state.maputo ? ' (джокеры)' : '');
+}
+
+function totalDiceInPlay() {
+  return state.players.filter(p => !p.eliminated).reduce((s, p) => s + p.diceCount, 0);
+}
+
+// Минимально допустимое количество для ставки на грань face после ставки prev.
+// Правила: количество только растёт; на единицы можно уйти с половиной (округление вверх);
+// с единиц на обычную грань — минимум ×2 + 1; первый ход раунда — не на единицы.
+function minimalRaiseCount(prev, face) {
+  if (state.maputo && prev) return face === prev.face ? prev.count + 1 : 0;
+  if (!prev) return face === 1 ? null : 1;
+  if (prev.face === 1) {
+    if (face === 1) return prev.count + 1;
+    return prev.count * 2 + 1;
+  }
+  if (face === 1) return Math.max(1, Math.ceil(prev.count / 2));
+  if (face > prev.face) return prev.count;
+  return prev.count + 1;
+}
+
+function isValidRaise(prev, count, face) {
+  const total = totalDiceInPlay();
+  if (!Number.isInteger(count) || count < 1 || count > total) return false;
+  if (face < 1 || face > 6) return false;
+  if (state.maputo && prev) {
+    if (face !== prev.face) return false;
+    return count > prev.count && count <= total;
+  }
+  if (!prev) return face >= 2 && face <= 6;
+  if (prev.face === 1) {
+    if (face === 1) return count > prev.count;
+    return count >= prev.count * 2 + 1 && count <= total;
+  }
+  if (face === 1) return count >= Math.ceil(prev.count / 2) && count <= total;
+  if (count > prev.count) return face >= 2;
+  if (count === prev.count) return face > prev.face;
+  return false;
+}
+
+function defaultBid(prev) {
+  const total = totalDiceInPlay();
+  if (!prev) return { count: 1, face: 2 };
+  if (state.maputo) {
+    const c = minimalRaiseCount(prev, prev.face);
+    return { count: Math.min(c || prev.count + 1, total), face: prev.face };
+  }
+  for (const f of [2, 3, 4, 5, 6]) {
+    const c = minimalRaiseCount(prev, f);
+    if (c && c <= total) return { count: c, face: f };
+  }
+  const c = minimalRaiseCount(prev, 1);
+  return { count: Math.min(c || 1, total), face: 1 };
+}
+
+function initMatch() {
+  clearAllTimers();
+  document.getElementById('game-over-overlay').style.display = 'none';
+
+  uiBid = null;
+  state.roundNum = 0;
+  state.currentBid = null;
+  state.reveal = null;
+  state.maputo = false;
+  state.players.forEach(p => {
+    p.diceCount = DICE_PER_PLAYER;
+    p.dice = [];
+    p.eliminated = false;
+  });
+
+  showScreen('screen-game');
+  const starterIdx = Math.floor(Math.random() * state.players.length);
+  startRound(starterIdx);
+}
+
+function startRound(starterIdx) {
+  if (state.step === 'GAME_OVER') return;
+  state.roundNum = (state.roundNum || 0) + 1;
+  state.currentBid = null;
+  state.reveal = null;
+  uiBid = null;
+
+  // Каждый игрок встряхивает стакан: кости видит только он сам
+  state.players.forEach(p => {
+    p.dice = [];
+    if (p.eliminated) return;
+    for (let i = 0; i < p.diceCount; i++) p.dice.push(1 + Math.floor(Math.random() * 6));
+  });
+
+  let idx = (starterIdx == null) ? 0 : starterIdx;
+  let guard = 0;
+  while (state.players[idx] && state.players[idx].eliminated && guard++ < state.players.length) {
+    idx = (idx + 1) % state.players.length;
+  }
+  state.turnIndex = idx;
+  const starter = state.players[idx];
+
+  // Мапуто не назначается автоматически: игрок с одним кубиком сам решает, объявлять ли его
+  state.maputo = false;
+
+  if (!starter.eliminated && starter.diceCount === 1) {
+    state.step = 'MAPUTO_CHOICE';
+    setLog(`🎲 Раунд ${state.roundNum}. Все трясут стаканы... Первый ход: ${starter.name}. У него остался один кубик — он может объявить раунд МАПУТО.`);
+    syncState();
+    if (starter.isBot) scheduleStep(() => applyMaputoDecision(starter, true), BOT_DELAY);
+    return;
+  }
+
+  state.step = 'BOT_THINKING';
+  setLog(`🎲 Раунд ${state.roundNum}. Все трясут стаканы... Первый ход: ${starter.name}.`);
+  syncState();
+  scheduleStep(() => startTurn(), 1800);
+}
+
+// Решение стартующего: объявить Мапуто или играть обычный раунд
+function applyMaputoDecision(player, declares) {
+  if (state.step !== 'MAPUTO_CHOICE') return;
+  state.maputo = !!declares;
+  state.step = 'BOT_THINKING';
+  setLog(declares
+    ? `🐍 ${player.name} объявляет МАПУТО! Единицы — обычные кости, номинал после первой ставки зафиксирован.`
+    : `🎲 ${player.name} решает играть обычный раунд.`);
+  syncState();
+  scheduleStep(() => startTurn(), 1400);
+}
+
+function startTurn() {
+  if (checkGameOver()) return;
+  if (state.step === 'GAME_OVER') return;
+
+  const current = state.players[state.turnIndex];
+  if (!current || current.eliminated) return advanceTurn();
+
+  uiBid = null;
+  state.step = current.isBot ? 'BOT_THINKING' : 'BID';
+  setLog(current.isBot
+    ? `🤖 Ходит ${current.name}. Заглядывает под свой стакан...`
+    : `🎯 Ход ${current.name} — повысьте ставку или скажите «Не верю!»`);
+  syncState();
+
+  if (current.isBot) scheduleStep(() => executeBotTurn(current), BOT_DELAY);
+}
+
+function advanceTurn() {
+  if (checkGameOver()) return;
+  for (let i = 1; i <= state.players.length; i++) {
+    const nextIdx = (state.turnIndex + i) % state.players.length;
+    if (!state.players[nextIdx].eliminated) {
+      state.turnIndex = nextIdx;
+      break;
+    }
+  }
+  startTurn();
+}
+
+function checkGameOver() {
+  const alive = state.players.filter(p => !p.eliminated);
+  if (alive.length <= 1) {
+    clearAllTimers();
+    state.step = 'GAME_OVER';
+    state.reveal = null;
+    state.currentBid = null;
+    const winner = alive[0] || null;
+    setLog(winner ? `🏆 Игра окончена! Победил(а) ${winner.name}!` : '🏆 Игра окончена!');
+    document.getElementById('turn-panel').style.display = 'none';
+    syncState();
+    return true;
+  }
+  return false;
+}
+
+// ---------- Боты ----------
+
+function botDecide(bot) {
+  const prev = state.currentBid;
+  const total = totalDiceInPlay();
+  const hidden = Math.max(0, total - bot.diceCount);
+  const myCounts = {};
+  (bot.dice || []).forEach(v => { myCounts[v] = (myCounts[v] || 0) + 1; });
+
+  // Единицы — джокеры: для обычной грани ожидание 1/3 на кость, для единиц 1/6.
+  // В Мапуто единицы — обычные кости (1/6 на любую грань).
+  const jokersOn = !state.maputo;
+  const ownFor = f => (f === 1 ? (myCounts[1] || 0) : (myCounts[f] || 0) + (jokersOn ? (myCounts[1] || 0) : 0));
+  const expectedFor = f => ownFor(f) + hidden * (jokersOn ? (f === 1 ? 1 / 6 : 1 / 3) : 1 / 6);
+
+  if (!prev) {
+    let best = null;
+    for (const f of [2, 3, 4, 5, 6]) {
+      const c = ownFor(f);
+      if (!best || c > best.c) best = { face: f, c: c };
+    }
+    if (!best) return { count: 1, face: 2 };
+    const count = Math.max(1, Math.min(best.c + (Math.random() < 0.35 ? 1 : 0), total));
+    return { count: count, face: best.face };
+  }
+
+  // Оценка правдоподобности ставки соперника
+  const surplus = prev.count - expectedFor(prev.face);
+  let dudoChance = surplus > 1.2 ? 0.92 : surplus > 0.4 ? 0.5 : surplus > -0.3 ? 0.12 : 0.04;
+  if (Math.random() < dudoChance) return null; // «Не верю!»
+
+  const options = [];
+  const facePool = (state.maputo && prev) ? [prev.face] : FACES;
+  for (const f of facePool) {
+    const c = minimalRaiseCount(prev, f);
+    if (c && c <= total) options.push({ face: f, count: c, expected: expectedFor(f) });
+  }
+  if (!options.length) return null; // повысить нечем — только проверка
+
+  options.sort((a, b) => {
+    const sa = a.count - a.expected;
+    const sb = b.count - b.expected;
+    if (Math.abs(sa - sb) > 0.001) return sa - sb;
+    return a.count - b.count;
+  });
+
+  const safe = options.filter(o => o.count <= o.expected + 1.5);
+  const pick = (safe.length && Math.random() < 0.85) ? safe[0] : options[0];
+  return { count: pick.count, face: pick.face };
+}
+
+function executeBotTurn(bot) {
+  if (state.step === 'GAME_OVER') return;
+  const decision = botDecide(bot);
+  if (decision) {
+    state.currentBid = { playerId: bot.id, count: decision.count, face: decision.face };
+    setLog(`🎲 ${bot.name} заявляет: ${bidText(state.currentBid)}`);
+    syncState();
+    scheduleStep(() => advanceTurn(), BOT_STEP_DELAY);
+  } else {
+    setLog(`❓ ${bot.name} кричит: «Не верю!» Проверяем кости...`);
+    syncState();
+    scheduleStep(() => resolveDudo(bot.id), BOT_STEP_DELAY);
+  }
+}
+
+// ---------- Проверка («Не верю!») ----------
+
+function resolveDudo(callerId) {
+  if (state.step === 'GAME_OVER') return;
+  const bid = state.currentBid;
+  if (!bid) return;
+  const bidder = state.players.find(p => p.id === bid.playerId);
+  const caller = state.players.find(p => p.id === callerId);
+  if (!bidder || !caller) return;
+
+  let actual = 0;
+  state.players.forEach(p => {
+    if (p.eliminated) return;
+    p.dice.forEach(v => { if (v === bid.face || (bid.face !== 1 && v === 1 && !state.maputo)) actual++; });
+  });
+
+  const bidderWins = actual >= bid.count;
+  const loser = bidderWins ? caller : bidder;
+
+  // Все стаканы вскрываются: кости публичны до конца вскрытия
+  state.reveal = {
+    dice: {},
+    bid: { count: bid.count, face: bid.face },
+    actual: actual,
+    bidderWins: bidderWins,
+    loserId: loser.id
+  };
+  state.players.forEach(p => { state.reveal.dice[p.id] = p.eliminated ? [] : p.dice.slice(); });
+
+  state.step = 'REVEAL';
+  setLog(bidderWins
+    ? `🖐 Вскрытие: ${bidText(bid)} — на столе ${actual}. Ставка выдержана! Кубик теряет ${caller.name}.`
+    : `🖐 Вскрытие: ${bidText(bid)} — на столе только ${actual}. Блеф вскрыт! Кубик теряет ${bidder.name}.`);
+  haptic(bidderWins ? 'error' : 'success');
+  syncState();
+  scheduleStep(() => afterReveal(loser.id), 4200);
+}
+
+function afterReveal(loserId) {
+  if (state.step === 'GAME_OVER') return;
+  const loser = state.players.find(p => p.id === loserId);
+  if (!loser) return;
+
+  loser.diceCount -= 1;
+  if (loser.diceCount <= 0) {
+    loser.diceCount = 0;
+    loser.eliminated = true;
+    setLog(`💀 ${loser.name} теряет последний кубик и выбывает!`);
+  } else {
+    setLog(`🎲 ${loser.name} теряет один кубик (осталось ${loser.diceCount}). Следующий раунд начинает он.`);
+  }
+  state.reveal = null;
+  state.currentBid = null;
+  if (checkGameOver()) return;
+
+  const idx = state.players.indexOf(loser);
+  startRound(idx);
+}
+
+// ---------- Действия игроков ----------
+
+function handleHumanChoice(action, payload) {
+  if (state.mode === 'guest') {
+    if (trystRoom && hostPeerId) {
+      trystAction.send({ type: 'ACTION', playerId: state.myId, action, payload }, hostPeerId);
+    }
+    return;
+  }
+  processHumanAction(state.myId, action, payload);
+}
+
+function processHumanAction(playerId, action, payload) {
+  if (state.step === 'GAME_OVER') return;
+  const currentPlayer = state.players[state.turnIndex];
+  const player = state.players.find(p => p.id === playerId);
+  if (!player || !currentPlayer) return;
+  if (currentPlayer.id !== playerId || currentPlayer.eliminated) return;
+
+  if (action === 'MAPUTO_YES' || action === 'MAPUTO_NO') {
+    if (state.step !== 'MAPUTO_CHOICE') return;
+    haptic('medium');
+    applyMaputoDecision(player, action === 'MAPUTO_YES');
+    return;
+  }
+  if (action === 'BID' && state.step === 'BID') {
+    const count = payload && payload.count;
+    const face = payload && payload.face;
+    if (!isValidRaise(state.currentBid, count, face)) return;
+    state.currentBid = { playerId: playerId, count: count, face: face };
+    state.step = 'BOT_THINKING'; // блокируем повторные нажатия до передачи хода
+    setLog(`🎲 ${player.name} заявляет: ${bidText(state.currentBid)}`);
+    haptic('medium');
+    syncState();
+    scheduleStep(() => advanceTurn(), 1400);
+  }
+  else if (action === 'DUDO' && state.step === 'BID') {
+    if (!state.currentBid) return;
+    state.step = 'BOT_THINKING';
+    setLog(`❓ ${player.name} кричит: «Не верю!» Проверяем кости...`);
+    haptic('medium');
+    syncState();
+    scheduleStep(() => resolveDudo(playerId), 1400);
+  }
+}
+
+// ---------- Синхронизация ----------
+
+function applyGuestPayload(data) {
+  if (!data || !data.type) return;
+
+  if (data.type === 'LOBBY') {
+    state.players = data.players;
+    renderLobby();
+  } else if (data.type === 'STATE') {
+    state.players = data.players;
+    state.currentBid = data.currentBid;
+    state.turnIndex = data.turnIndex;
+    state.step = data.step;
+    state.roundNum = data.roundNum;
+    state.reveal = data.reveal;
+    state.maputo = !!data.maputo;
+    if (state.step !== 'BID' || !state.currentBid) uiBid = null;
+    document.getElementById('game-log').innerText = data.log;
+    showScreen('screen-game');
+    renderGame();
+  }
+}
+
+function syncState() {
+  renderGame();
+  if (state.mode === 'host') {
+    Object.entries(connections).forEach(([peerId, conn]) => {
+      if (!conn || !conn.open) return;
+      try { conn.send(buildStatePayload(peerId)); } catch (e) {}
+    });
+  }
+}
+
+function setLog(text) {
+  document.getElementById('game-log').innerText = text;
+}
+
+// ---------- Отрисовка ----------
+
+function renderGame() {
+  const me = state.players.find(p => p.id === state.myId);
+  if (!me) return;
+
+  const currentPlayer = state.players[state.turnIndex];
+  const isMyTurn = currentPlayer && currentPlayer.id === state.myId && !currentPlayer.eliminated;
+  const total = totalDiceInPlay();
+
+  document.getElementById('dice-info').innerText = `Кубиков в игре: ${total}`;
+
+  const oppLayer = document.getElementById('opponents-layer');
+  oppLayer.innerHTML = '';
+
+  const myIdx = state.players.findIndex(p => p.id === state.myId);
+  const opponents = [];
+  for (let i = 1; i < state.players.length; i++) {
+    opponents.push(state.players[(myIdx + i) % state.players.length]);
+  }
+
+  opponents.forEach(p => {
+    const div = document.createElement('div');
+    div.id = 'badge-' + p.id;
+    div.className = 'player-badge' + (currentPlayer && currentPlayer.id === p.id ? ' active-turn' : '');
+
+    let statsHtml;
+    if (p.eliminated) {
+      statsHtml = '<div class="p-stats"><span>💀 выбыл</span></div>';
+    } else if (state.reveal && state.reveal.dice && state.reveal.dice[p.id]) {
+      statsHtml = '<div class="p-stats"><span class="reveal-dice-row">' +
+        state.reveal.dice[p.id].map(v => dieHTML(v, 'die-sm')).join('') + '</span></div>';
+    } else {
+      statsHtml = `<div class="p-stats"><span>🎲 <b>${p.diceCount}</b></span></div>`;
+    }
+    div.innerHTML = `<div class="p-name">${p.isBot ? '🤖' : '👤'} ${esc(p.name)}</div>${statsHtml}`;
+    oppLayer.appendChild(div);
+  });
+
+  // Полоса текущей ставки
+  const strip = document.getElementById('bid-strip');
+  if (state.currentBid) {
+    const bidder = state.players.find(p => p.id === state.currentBid.playerId);
+    strip.style.display = 'block';
+    strip.innerText = `${bidder ? bidder.name : '?'}: ${bidText(state.currentBid)} • кубиков в игре: ${total}` + (state.maputo ? ' • 🐍 МАПУТО' : '');
+  } else {
+    strip.style.display = 'none';
+  }
+
+  // Панель вскрытия
+  const revealPanel = document.getElementById('reveal-panel');
+  if (state.step === 'REVEAL' && state.reveal) {
+    revealPanel.style.display = 'block';
+    document.getElementById('reveal-body').innerHTML =
+      `<div class="answer-text">Ставка ${bidText(state.reveal.bid)} — на столе ${state.reveal.actual}.<br>` +
+      (state.reveal.bidderWins ? 'Ставка выдержана!' : 'Ставка не выдержана!') + '</div>' +
+      '<div class="reveal-dice-row">' +
+      state.players.map(p => (state.reveal.dice[p.id] || []).map(v => dieHTML(v, 'die-sm')).join('')).join('') +
+      '</div>';
+  } else {
+    revealPanel.style.display = 'none';
+  }
+
+  // Панель хода: количество, грань, кнопки
+  const turnPanel = document.getElementById('turn-panel');
+  const turnChoices = document.getElementById('turn-choices');
+  const turnPrompt = document.getElementById('turn-prompt');
+
+  if (isMyTurn && state.step === 'MAPUTO_CHOICE') {
+    turnPanel.style.display = 'block';
+    turnPrompt.innerText = '🐍 У вас остался один кубик. Объявить раунд Мапуто?';
+    turnChoices.innerHTML = '';
+    const maputoRow = document.createElement('div');
+    maputoRow.style.display = 'grid';
+    maputoRow.style.gridTemplateColumns = '1fr 1fr';
+    maputoRow.style.gap = '8px';
+    const maputoYes = document.createElement('button');
+    maputoYes.type = 'button'; maputoYes.className = 'btn btn-accent btn-sm';
+    maputoYes.innerText = '🐍 Мапуто';
+    maputoYes.onclick = () => { haptic('medium'); handleHumanChoice('MAPUTO_YES', null); };
+    const maputoNo = document.createElement('button');
+    maputoNo.type = 'button'; maputoNo.className = 'btn btn-secondary btn-sm';
+    maputoNo.innerText = '🎲 Обычный';
+    maputoNo.onclick = () => { haptic('light'); handleHumanChoice('MAPUTO_NO', null); };
+    maputoRow.appendChild(maputoYes); maputoRow.appendChild(maputoNo);
+    turnChoices.appendChild(maputoRow);
+    const maputoHint = document.createElement('div');
+    maputoHint.style.cssText = 'font-size:11px;color:#a5d6a7;margin-top:6px;text-align:center;';
+    maputoHint.innerText = 'В Мапуто единицы — обычные кости, номинал после первой ставки фиксируется.';
+    turnChoices.appendChild(maputoHint);
+  } else if (isMyTurn && state.step === 'BID') {
+    if (!uiBid) uiBid = defaultBid(state.currentBid);
+    turnPanel.style.display = 'block';
+    turnPrompt.innerText = state.currentBid
+      ? `Ставка: ${bidText(state.currentBid)}. Ваш ход:${state.maputo ? ' (МАПУТО — только «' + state.currentBid.face + '» и больше)' : ''}`
+      : (state.maputo
+        ? '🐍 МАПУТО! Первый ход: сделайте ставку (не на единицы)'
+        : 'Первый ход раунда: сделайте ставку (не на единицы)');
+
+    turnChoices.innerHTML = '';
+
+    const qtyRow = document.createElement('div');
+    qtyRow.className = 'bid-controls';
+    const minusBtn = document.createElement('button');
+    minusBtn.type = 'button'; minusBtn.className = 'step-btn'; minusBtn.innerText = '−';
+    minusBtn.onclick = () => { uiBid.count = Math.max(1, uiBid.count - 1); haptic('light'); renderGame(); };
+    const countEl = document.createElement('span');
+    countEl.className = 'bid-count'; countEl.innerText = uiBid.count;
+    const plusBtn = document.createElement('button');
+    plusBtn.type = 'button'; plusBtn.className = 'step-btn'; plusBtn.innerText = '+';
+    plusBtn.onclick = () => { uiBid.count = Math.min(total, uiBid.count + 1); haptic('light'); renderGame(); };
+    qtyRow.appendChild(minusBtn); qtyRow.appendChild(countEl); qtyRow.appendChild(plusBtn);
+    turnChoices.appendChild(qtyRow);
+
+    const grid = document.createElement('div');
+    grid.className = 'grid-ranks';
+    FACES.forEach(f => {
+      const btn = document.createElement('button');
+      btn.className = 'choice-btn' + (uiBid.face === f ? ' in-hand' : '');
+      btn.innerText = f === 1 ? '1 🃏' : String(f);
+      if (!state.currentBid && f === 1) btn.disabled = true;
+      if (state.maputo && state.currentBid && f !== state.currentBid.face) btn.disabled = true;
+      btn.onclick = () => {
+        uiBid.face = f;
+        const minC = minimalRaiseCount(state.currentBid, f);
+        if (minC && uiBid.count < minC) uiBid.count = Math.min(minC, total);
+        haptic('light');
+        renderGame();
+      };
+      grid.appendChild(btn);
+    });
+    turnChoices.appendChild(grid);
+
+    const actRow = document.createElement('div');
+    actRow.style.display = 'grid';
+    actRow.style.gridTemplateColumns = '1fr 1fr';
+    actRow.style.gap = '8px';
+    const bidBtn = document.createElement('button');
+    bidBtn.type = 'button'; bidBtn.className = 'btn btn-primary btn-sm';
+    bidBtn.innerText = '🎲 Заявить';
+    bidBtn.onclick = () => {
+      if (!isValidRaise(state.currentBid, uiBid.count, uiBid.face)) {
+        turnPrompt.innerText = '⚠️ Ставка слабее текущей: поднимите количество или номинал.';
+        haptic('error');
+        return;
+      }
+      haptic('medium');
+      handleHumanChoice('BID', { count: uiBid.count, face: uiBid.face });
+    };
+    const dudoBtn = document.createElement('button');
+    dudoBtn.type = 'button'; dudoBtn.className = 'btn btn-danger btn-sm';
+    dudoBtn.innerText = '❌ Не верю!';
+    dudoBtn.disabled = !state.currentBid;
+    dudoBtn.onclick = () => { haptic('medium'); handleHumanChoice('DUDO', null); };
+    actRow.appendChild(bidBtn); actRow.appendChild(dudoBtn);
+    turnChoices.appendChild(actRow);
+  } else {
+    turnPanel.style.display = 'none';
+  }
+
+  // Мои кости
+  document.getElementById('my-name-label').innerText = `👤 ${me.name}`;
+  document.getElementById('my-dice-count').innerText = me.eliminated ? 0 : ((me.dice || []).length || me.diceCount);
+
+  const bidFace = state.currentBid ? state.currentBid.face : null;
+  const diceWrap = document.getElementById('my-dice');
+  diceWrap.innerHTML = '';
+  (me.dice || []).forEach(v => {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = dieHTML(v, (bidFace !== null && (v === bidFace || (bidFace !== 1 && v === 1 && !state.maputo))) ? 'highlight' : '');
+    diceWrap.appendChild(wrap.firstChild);
+  });
+
+  // Окончание игры
+  const gameOverOverlay = document.getElementById('game-over-overlay');
+  if (state.step === 'GAME_OVER') {
+    gameOverOverlay.style.display = 'flex';
+    const alive = state.players.filter(p => !p.eliminated);
+    const winner = alive[0] || null;
+    const isWinner = winner && winner.id === state.myId;
+    document.getElementById('game-over-text').innerHTML = isWinner
+      ? '🎉 Вы победили! Ваши кости последние на столе!'
+      : `Победил(а) <b>${winner ? esc(winner.name) : '?'}</b>`;
+    const isGuest = state.mode === 'guest';
+    document.getElementById('game-over-buttons').style.display = isGuest ? 'none' : 'flex';
+    document.getElementById('game-over-waiting').style.display = isGuest ? 'block' : 'none';
+  } else {
+    gameOverOverlay.style.display = 'none';
+  }
+}
+</script>
+</body>
+</html>
