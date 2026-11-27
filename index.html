@@ -54,12 +54,13 @@
   }
   #opponents-layer {
     position: absolute; inset: 0; z-index: 10;
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-template-rows: auto auto; align-content: space-between;
-    gap: 5px; pointer-events: none;
+    display: flex; flex-wrap: wrap;
+    justify-content: space-around; align-content: space-around;
+    gap: 6px; pointer-events: none;
   }
+  .player-badge { flex: 0 1 140px; min-width: 92px; max-width: 170px; }
   .player-badge {
-    position: relative; width: auto; min-width: 0; padding: 5px 4px;
+    position: relative; padding: 5px 4px;
     background: rgba(6,13,24,0.55); border-radius: 10px;
     border: 2px solid rgba(242,193,78,0.18); transition: all 0.25s;
     pointer-events: auto;
@@ -71,10 +72,14 @@
   .p-stats { display: flex; justify-content: space-between; font-size: 11px; color: #9db6d4; margin-top: 3px; }
 
   .center-table {
-    width: 100%; max-width: 360px; z-index: 15;
+    width: 100%; max-width: 360px; z-index: 15; margin: 44px 0;
     display: flex; flex-direction: column; gap: 8px; padding: 0 6px;
   }
-  .log-box {
+  .log-entry {
+    width: 100%; animation: logIn 0.7s ease-out;
+  }
+  @keyframes logIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.log-box {
     background: rgba(8,15,26,0.92); border: 1px solid rgba(242,193,78,0.4); border-radius: 10px;
     padding: 8px 10px; text-align: center; font-size: 13px; line-height: 1.35;
     min-height: 48px; display: flex; align-items: center; justify-content: center;
@@ -209,7 +214,7 @@
       <button type="button" id="btn-share-bot" class="btn btn-tg">🔗 Отправить игру другу</button>
     </div>
   </div>
-  <div class="version-label">Версия 0.8.0</div>
+  <div class="version-label">Версия 0.2</div>
 </div>
 
 <div id="screen-mp-menu" class="screen">
@@ -241,7 +246,7 @@
 
     <button type="button" id="btn-back-menu" class="btn btn-secondary">← Назад в меню</button>
   </div>
-  <div class="version-label">Версия 0.8.0</div>
+  <div class="version-label">Версия 0.2</div>
 </div>
 
 <div id="screen-lobby" class="screen">
@@ -264,7 +269,7 @@
 
     <button type="button" id="btn-leave-lobby" class="btn btn-danger" style="margin-top: 10px;">Выйти</button>
   </div>
-  <div class="version-label">Версия 0.8.0</div>
+  <div class="version-label">Версия 0.2</div>
 </div>
 
 <div id="screen-game" class="screen">
@@ -319,10 +324,10 @@
 <script>
 const DICE_PER_PLAYER = 5;
 const FACES = [1, 2, 3, 4, 5, 6];
-const BOT_DELAY = 2600;
-const BOT_STEP_DELAY = 2200;
+const BOT_DELAY = 4400;
+const BOT_STEP_DELAY = 3600;
 const MAX_PLAYERS = 5;
-const GAME_VERSION = '0.8.0';
+const GAME_VERSION = '0.2';
 const ROOM_CODE_LENGTH = 5;
 const JOIN_TIMEOUT_MS = 30000;
 const HEARTBEAT_INTERVAL = 10000;
@@ -1272,7 +1277,7 @@ function startRound(starterIdx) {
   state.step = 'BOT_THINKING';
   setLog(`🎲 Раунд ${state.roundNum}. Все трясут стаканы... Первый ход: ${starter.name}.`);
   syncState();
-  scheduleStep(() => startTurn(), 1800);
+  scheduleStep(() => startTurn(), 2800);
 }
 
 // Решение стартующего: объявить Мапуто или играть обычный раунд
@@ -1284,7 +1289,7 @@ function applyMaputoDecision(player, declares) {
     ? `🐍 ${player.name} объявляет МАПУТО! Единицы — обычные кости, номинал после первой ставки зафиксирован.`
     : `🎲 ${player.name} решает играть обычный раунд.`);
   syncState();
-  scheduleStep(() => startTurn(), 1400);
+  scheduleStep(() => startTurn(), 2400);
 }
 
 function startTurn() {
@@ -1433,7 +1438,7 @@ function resolveDudo(callerId) {
     : `🖐 Вскрытие: ${bidText(bid)} — на столе только ${actual}. Блеф вскрыт! Кубик теряет ${bidder.name}.`);
   haptic(bidderWins ? 'error' : 'success');
   syncState();
-  scheduleStep(() => afterReveal(loser.id), 4200);
+  scheduleStep(() => afterReveal(loser.id), 6200);
 }
 
 function afterReveal(loserId) {
@@ -1491,7 +1496,7 @@ function processHumanAction(playerId, action, payload) {
     setLog(`🎲 ${player.name} заявляет: ${bidText(state.currentBid)}`);
     haptic('medium');
     syncState();
-    scheduleStep(() => advanceTurn(), 1400);
+    scheduleStep(() => advanceTurn(), 2400);
   }
   else if (action === 'DUDO' && state.step === 'BID') {
     if (!state.currentBid) return;
@@ -1499,7 +1504,7 @@ function processHumanAction(playerId, action, payload) {
     setLog(`❓ ${player.name} кричит: «Не верю!» Проверяем кости...`);
     haptic('medium');
     syncState();
-    scheduleStep(() => resolveDudo(playerId), 1400);
+    scheduleStep(() => resolveDudo(playerId), 2400);
   }
 }
 
@@ -1538,7 +1543,12 @@ function syncState() {
 }
 
 function setLog(text) {
-  document.getElementById('game-log').innerText = text;
+  const box = document.getElementById('game-log');
+  box.innerHTML = '';
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.textContent = text;
+  box.appendChild(entry);
 }
 
 // ---------- Отрисовка ----------
