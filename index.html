@@ -157,6 +157,7 @@
   .die .pips { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); width: 100%; height: 100%; }
   .pip { width: 7px; height: 7px; border-radius: 50%; background: #263043; align-self: center; justify-self: center; }
   .die.highlight { transform: translateY(-5px); box-shadow: 0 0 0 2px #f2c14e, 0 5px 10px rgba(0,0,0,0.5); }
+  .die.match { border: 2px solid #f2c14e; box-shadow: 0 0 10px rgba(242,193,78,0.9), 0 0 4px rgba(242,193,78,0.9); }
   .die-sm { width: 25px; height: 25px; border-radius: 6px; padding: 3px; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
   .die-sm .pip { width: 4px; height: 4px; }
   .die-sm .pip { background: #263043; }
@@ -214,7 +215,7 @@
       <button type="button" id="btn-share-bot" class="btn btn-tg">🔗 Отправить игру другу</button>
     </div>
   </div>
-  <div class="version-label">Версия 0.2.1</div>
+  <div class="version-label">Версия 0.2.2</div>
 </div>
 
 <div id="screen-mp-menu" class="screen">
@@ -246,7 +247,7 @@
 
     <button type="button" id="btn-back-menu" class="btn btn-secondary">← Назад в меню</button>
   </div>
-  <div class="version-label">Версия 0.2.1</div>
+  <div class="version-label">Версия 0.2.2</div>
 </div>
 
 <div id="screen-lobby" class="screen">
@@ -269,7 +270,7 @@
 
     <button type="button" id="btn-leave-lobby" class="btn btn-danger" style="margin-top: 10px;">Выйти</button>
   </div>
-  <div class="version-label">Версия 0.2.1</div>
+  <div class="version-label">Версия 0.2.2</div>
 </div>
 
 <div id="screen-game" class="screen">
@@ -327,7 +328,7 @@ const FACES = [1, 2, 3, 4, 5, 6];
 const BOT_DELAY = 4400;
 const BOT_STEP_DELAY = 3600;
 const MAX_PLAYERS = 5;
-const GAME_VERSION = '0.2.1';
+const GAME_VERSION = '0.2.2';
 const ROOM_CODE_LENGTH = 5;
 const JOIN_TIMEOUT_MS = 30000;
 const HEARTBEAT_INTERVAL = 10000;
@@ -1158,13 +1159,28 @@ function pipsHTML(value) {
   }
   return cells.join('');
 }
+function revealDieCls(v) {
+  const fb = state.reveal && state.reveal.bid ? state.reveal.bid.face : null;
+  if (fb === null) return 'die-sm';
+  return 'die-sm' + ((v === fb || (fb !== 1 && v === 1 && !state.maputo)) ? ' match' : '');
+}
 function dieHTML(value, extraCls) {
   return '<div class="die ' + (extraCls || '') + '"><div class="pips">' + pipsHTML(value) + '</div></div>';
 }
 
+function faceName(face) {
+  const names = { 1: ['единица', 'единицы', 'единиц'], 2: ['двойка', 'двойки', 'двоек'], 3: ['тройка', 'тройки', 'троек'], 4: ['четвёрка', 'четвёрки', 'четвёрок'], 5: ['пятёрка', 'пятёрки', 'пятёрок'], 6: ['шестёрка', 'шестёрки', 'шестёрок'] };
+  return names[face] || ['?\u00a0', '?\u00a0', '?\u00a0'];
+}
+function pluralForm(n, forms) {
+  const d10 = n % 10, d100 = n % 100;
+  if (d10 === 1 && d100 !== 11) return forms[0];
+  if (d10 >= 2 && d10 <= 4 && (d100 < 12 || d100 > 14)) return forms[1];
+  return forms[2];
+}
 function bidText(bid) {
   if (!bid) return '';
-  return '«' + bid.count + ' × ' + bid.face + '»' + (bid.face === 1 && !state.maputo ? ' (джокеры)' : '');
+  return '«' + bid.count + ' × ' + bid.face + '» (' + bid.count + ' ' + pluralForm(bid.count, faceName(bid.face)) + ')' + (bid.face === 1 && !state.maputo ? ' — джокеры' : '');
 }
 
 function totalDiceInPlay() {
@@ -1585,7 +1601,7 @@ function renderGame() {
       statsHtml = '<div class="p-stats"><span>💀 выбыл</span></div>';
     } else if (state.reveal && state.reveal.dice && state.reveal.dice[p.id]) {
       statsHtml = '<div class="p-stats"><span class="reveal-dice-row">' +
-        state.reveal.dice[p.id].map(v => dieHTML(v, 'die-sm')).join('') + '</span></div>';
+        state.reveal.dice[p.id].map(v => dieHTML(v, revealDieCls(v))).join('') + '</span></div>';
     } else {
       statsHtml = `<div class="p-stats"><span>🎲 <b>${p.diceCount}</b></span></div>`;
     }
@@ -1611,7 +1627,7 @@ function renderGame() {
       `<div class="answer-text">Ставка ${bidText(state.reveal.bid)} — на столе ${state.reveal.actual}.<br>` +
       (state.reveal.bidderWins ? 'Ставка выдержана!' : 'Ставка не выдержана!') + '</div>' +
       '<div class="reveal-dice-row">' +
-      state.players.map(p => (state.reveal.dice[p.id] || []).map(v => dieHTML(v, 'die-sm')).join('')).join('') +
+      state.players.map(p => (state.reveal.dice[p.id] || []).map(v => dieHTML(v, revealDieCls(v))).join('')).join('') +
       '</div>';
   } else {
     revealPanel.style.display = 'none';
@@ -1675,7 +1691,7 @@ function renderGame() {
     // Живое превью ставки
     const preview = document.createElement('div');
     preview.className = 'bid-preview';
-    preview.innerText = `Ваша ставка: ${uiBid.count} × ${uiBid.face}`;
+    preview.innerText = `Ваша ставка: ${uiBid.count} × ${uiBid.face} (${uiBid.count} ${pluralForm(uiBid.count, faceName(uiBid.face))}${uiBid.face === 1 && !state.maputo ? ' — джокеры' : ''})`;
     turnChoices.appendChild(preview);
 
     // Грани — как настоящие кубики в один ряд
