@@ -53,9 +53,9 @@
     justify-content: center; align-items: center; min-height: 250px; margin: 4px 0;
   }
   #opponents-layer {
-    position: absolute; inset: 0; z-index: 10;
+    position: relative; width: 100%;
     display: flex; flex-wrap: wrap;
-    justify-content: space-around; align-content: space-around;
+    justify-content: space-around; align-content: flex-start;
     gap: 6px; pointer-events: none;
   }
   .player-badge { flex: 0 1 140px; min-width: 92px; max-width: 170px; }
@@ -72,7 +72,7 @@
   .p-stats { display: flex; justify-content: space-between; font-size: 11px; color: #9db6d4; margin-top: 3px; }
 
   .center-table {
-    width: 100%; max-width: 360px; z-index: 15; margin: 44px 0;
+    width: 100%; max-width: 360px; z-index: 15; margin: 8px 0 14px;
     display: flex; flex-direction: column; gap: 8px; padding: 0 6px;
   }
   .log-entry {
@@ -214,7 +214,7 @@
       <button type="button" id="btn-share-bot" class="btn btn-tg">🔗 Отправить игру другу</button>
     </div>
   </div>
-  <div class="version-label">Версия 0.2</div>
+  <div class="version-label">Версия 0.2.1</div>
 </div>
 
 <div id="screen-mp-menu" class="screen">
@@ -246,7 +246,7 @@
 
     <button type="button" id="btn-back-menu" class="btn btn-secondary">← Назад в меню</button>
   </div>
-  <div class="version-label">Версия 0.2</div>
+  <div class="version-label">Версия 0.2.1</div>
 </div>
 
 <div id="screen-lobby" class="screen">
@@ -269,7 +269,7 @@
 
     <button type="button" id="btn-leave-lobby" class="btn btn-danger" style="margin-top: 10px;">Выйти</button>
   </div>
-  <div class="version-label">Версия 0.2</div>
+  <div class="version-label">Версия 0.2.1</div>
 </div>
 
 <div id="screen-game" class="screen">
@@ -327,7 +327,7 @@ const FACES = [1, 2, 3, 4, 5, 6];
 const BOT_DELAY = 4400;
 const BOT_STEP_DELAY = 3600;
 const MAX_PLAYERS = 5;
-const GAME_VERSION = '0.2';
+const GAME_VERSION = '0.2.1';
 const ROOM_CODE_LENGTH = 5;
 const JOIN_TIMEOUT_MS = 30000;
 const HEARTBEAT_INTERVAL = 10000;
@@ -1172,8 +1172,9 @@ function totalDiceInPlay() {
 }
 
 // Минимально допустимое количество для ставки на грань face после ставки prev.
-// Правила: количество только растёт; на единицы можно уйти с половиной (округление вверх);
-// с единиц на обычную грань — минимум ×2 + 1; первый ход раунда — не на единицы.
+// Правила: количество только растёт; номинал не понижается (единицы — сильнейшая грань,
+// на них можно подняться с тем же количеством); с единиц на обычную грань — минимум ×2 + 1;
+// первый ход раунда — не на единицы.
 function minimalRaiseCount(prev, face) {
   if (state.maputo && prev) return face === prev.face ? prev.count + 1 : 0;
   if (!prev) return face === 1 ? null : 1;
@@ -1181,7 +1182,8 @@ function minimalRaiseCount(prev, face) {
     if (face === 1) return prev.count + 1;
     return prev.count * 2 + 1;
   }
-  if (face === 1) return Math.max(1, Math.ceil(prev.count / 2));
+  if (face === 1) return prev.count;
+  if (face < prev.face) return null;
   if (face > prev.face) return prev.count;
   return prev.count + 1;
 }
@@ -1199,7 +1201,8 @@ function isValidRaise(prev, count, face) {
     if (face === 1) return count > prev.count;
     return count >= prev.count * 2 + 1 && count <= total;
   }
-  if (face === 1) return count >= Math.ceil(prev.count / 2) && count <= total;
+  if (face === 1) return count >= prev.count && count <= total;
+  if (face < prev.face) return false;
   if (count > prev.count) return face >= 2;
   if (count === prev.count) return face > prev.face;
   return false;
@@ -1685,6 +1688,7 @@ function renderGame() {
       btn.innerHTML = '<div class="pips">' + pipsHTML(f) + '</div>';
       btn.setAttribute('aria-label', 'Грань ' + f);
       if (!state.currentBid && f === 1) btn.disabled = true;
+      if (state.currentBid && !state.maputo && f !== 1 && f < state.currentBid.face) btn.disabled = true;
       if (state.maputo && state.currentBid && f !== state.currentBid.face) btn.disabled = true;
       btn.onclick = () => {
         uiBid.face = f;
@@ -1718,7 +1722,7 @@ function renderGame() {
       hint.innerText = 'Та же ставка невозможна — поднимите количество или номинал.';
       hint.className = 'hint-line warn';
     } else {
-      hint.innerText = 'Можно заявлять: больше количество (любая грань) или тот же количество с номиналом выше.';
+      hint.innerText = 'Понижать нельзя: поднимайте количество или оставьте его и возьмите номинал выше. Единицы — сильнейшая грань: на них можно подняться с тем же количеством.';
     }
     turnChoices.appendChild(hint);
 
