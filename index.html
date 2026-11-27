@@ -215,7 +215,7 @@
       <button type="button" id="btn-share-bot" class="btn btn-tg">🔗 Отправить игру другу</button>
     </div>
   </div>
-  <div class="version-label">Версия 0.2.2</div>
+  <div class="version-label">Версия 0.2.3</div>
 </div>
 
 <div id="screen-mp-menu" class="screen">
@@ -247,7 +247,7 @@
 
     <button type="button" id="btn-back-menu" class="btn btn-secondary">← Назад в меню</button>
   </div>
-  <div class="version-label">Версия 0.2.2</div>
+  <div class="version-label">Версия 0.2.3</div>
 </div>
 
 <div id="screen-lobby" class="screen">
@@ -270,7 +270,7 @@
 
     <button type="button" id="btn-leave-lobby" class="btn btn-danger" style="margin-top: 10px;">Выйти</button>
   </div>
-  <div class="version-label">Версия 0.2.2</div>
+  <div class="version-label">Версия 0.2.3</div>
 </div>
 
 <div id="screen-game" class="screen">
@@ -328,7 +328,7 @@ const FACES = [1, 2, 3, 4, 5, 6];
 const BOT_DELAY = 4400;
 const BOT_STEP_DELAY = 3600;
 const MAX_PLAYERS = 5;
-const GAME_VERSION = '0.2.2';
+const GAME_VERSION = '0.2.3';
 const ROOM_CODE_LENGTH = 5;
 const JOIN_TIMEOUT_MS = 30000;
 const HEARTBEAT_INTERVAL = 10000;
@@ -1192,7 +1192,13 @@ function totalDiceInPlay() {
 // на них можно подняться с тем же количеством); с единиц на обычную грань — минимум ×2 + 1;
 // первый ход раунда — не на единицы.
 function minimalRaiseCount(prev, face) {
-  if (state.maputo && prev) return face === prev.face ? prev.count + 1 : 0;
+  if (state.maputo) {
+    // Мапуто: единицы — обычные кости, порядок 1 < 2 < 3 < 4 < 5 < 6, джокеров нет.
+    if (!prev) return 1;
+    if (face === prev.face) return prev.count + 1;
+    if (face < prev.face) return null;
+    return prev.count;
+  }
   if (!prev) return face === 1 ? null : 1;
   if (prev.face === 1) {
     if (face === 1) return prev.count + 1;
@@ -1208,9 +1214,12 @@ function isValidRaise(prev, count, face) {
   const total = totalDiceInPlay();
   if (!Number.isInteger(count) || count < 1 || count > total) return false;
   if (face < 1 || face > 6) return false;
-  if (state.maputo && prev) {
-    if (face !== prev.face) return false;
-    return count > prev.count && count <= total;
+  if (state.maputo) {
+    if (!prev) return face >= 1 && face <= 6;
+    if (face < prev.face) return false;
+    if (count > prev.count) return true;
+    if (count === prev.count) return face > prev.face;
+    return false;
   }
   if (!prev) return face >= 2 && face <= 6;
   if (prev.face === 1) {
@@ -1228,8 +1237,12 @@ function defaultBid(prev) {
   const total = totalDiceInPlay();
   if (!prev) return { count: 1, face: 2 };
   if (state.maputo) {
-    const c = minimalRaiseCount(prev, prev.face);
-    return { count: Math.min(c || prev.count + 1, total), face: prev.face };
+    for (const f of [1, 2, 3, 4, 5, 6]) {
+      const c = minimalRaiseCount(prev, f);
+      if (c && c <= total) return { count: c, face: f };
+    }
+    const c1 = minimalRaiseCount(prev, prev.face);
+    return { count: Math.min(c1 || prev.count + 1, total), face: prev.face };
   }
   for (const f of [2, 3, 4, 5, 6]) {
     const c = minimalRaiseCount(prev, f);
@@ -1305,7 +1318,7 @@ function applyMaputoDecision(player, declares) {
   state.maputo = !!declares;
   state.step = 'BOT_THINKING';
   setLog(declares
-    ? `🐍 ${player.name} объявляет МАПУТО! Единицы — обычные кости, номинал после первой ставки зафиксирован.`
+    ? `🐍 ${player.name} объявляет МАПУТО! Единицы — обычные кости, джокеров нет. Ставить можно на любую грань.`
     : `🎲 ${player.name} решает играть обычный раунд.`);
   syncState();
   scheduleStep(() => startTurn(), 2400);
@@ -1373,7 +1386,7 @@ function botDecide(bot) {
 
   if (!prev) {
     let best = null;
-    for (const f of [2, 3, 4, 5, 6]) {
+    for (const f of (state.maputo ? [1, 2, 3, 4, 5, 6] : [2, 3, 4, 5, 6])) {
       const c = ownFor(f);
       if (!best || c > best.c) best = { face: f, c: c };
     }
@@ -1388,7 +1401,7 @@ function botDecide(bot) {
   if (Math.random() < dudoChance) return null; // «Не верю!»
 
   const options = [];
-  const facePool = (state.maputo && prev) ? [prev.face] : FACES;
+  const facePool = FACES;
   for (const f of facePool) {
     const c = minimalRaiseCount(prev, f);
     if (c && c <= total) options.push({ face: f, count: c, expected: expectedFor(f) });
@@ -1457,7 +1470,7 @@ function resolveDudo(callerId) {
     : `🖐 Вскрытие: ${bidText(bid)} — на столе только ${actual}. Блеф вскрыт! Кубик теряет ${bidder.name}.`);
   haptic(bidderWins ? 'error' : 'success');
   syncState();
-  scheduleStep(() => afterReveal(loser.id), 6200);
+  scheduleStep(() => afterReveal(loser.id), 8200);
 }
 
 function afterReveal(loserId) {
@@ -1658,15 +1671,15 @@ function renderGame() {
     turnChoices.appendChild(maputoRow);
     const maputoHint = document.createElement('div');
     maputoHint.style.cssText = 'font-size:11px;color:#a5d6a7;margin-top:6px;text-align:center;';
-    maputoHint.innerText = 'В Мапуто единицы — обычные кости, номинал после первой ставки фиксируется.';
+    maputoHint.innerText = 'В Мапуто единицы — обычные кости, джокеров нет. Ставить можно на любую грань.';
     turnChoices.appendChild(maputoHint);
   } else if (isMyTurn && state.step === 'BID') {
     if (!uiBid) uiBid = defaultBid(state.currentBid);
     turnPanel.style.display = 'block';
     turnPrompt.innerText = state.currentBid
-      ? `Ставка: ${bidText(state.currentBid)}. Ваш ход:${state.maputo ? ' (МАПУТО — только «' + state.currentBid.face + '» и больше)' : ''}`
+      ? `Ставка: ${bidText(state.currentBid)}. Ваш ход:${state.maputo ? ' (🐍 МАПУТО)' : ''}`
       : (state.maputo
-        ? '🐍 МАПУТО! Первый ход: сделайте ставку (не на единицы)'
+        ? '🐍 МАПУТО! Первый ход: ставка на любую грань, единицы — обычные'
         : 'Первый ход раунда: сделайте ставку (не на единицы)');
 
     turnChoices.innerHTML = '';
@@ -1703,9 +1716,8 @@ function renderGame() {
       btn.className = 'face-btn' + (uiBid.face === f ? ' sel' : '') + (f === 1 ? ' ace' : '');
       btn.innerHTML = '<div class="pips">' + pipsHTML(f) + '</div>';
       btn.setAttribute('aria-label', 'Грань ' + f);
-      if (!state.currentBid && f === 1) btn.disabled = true;
+      if (!state.currentBid && f === 1 && !state.maputo) btn.disabled = true;
       if (state.currentBid && !state.maputo && f !== 1 && f < state.currentBid.face) btn.disabled = true;
-      if (state.maputo && state.currentBid && f !== state.currentBid.face) btn.disabled = true;
       btn.onclick = () => {
         uiBid.face = f;
         const minC = minimalRaiseCount(state.currentBid, f);
@@ -1724,10 +1736,10 @@ function renderGame() {
     const selOk = isValidRaise(state.currentBid, uiBid.count, uiBid.face);
     if (!state.currentBid) {
       hint.innerText = state.maputo
-        ? '🐍 Мапуто: первая ставка — любая грань, кроме единиц. После неё номинал зафиксируется.'
+        ? '🐍 Мапуто: первый ход — на любую грань. Единицы — обычные кости, джокеров нет.'
         : 'Первый ход: любая грань, кроме единиц. 1 — джокер, считается за любую грань.';
     } else if (state.maputo) {
-      hint.innerText = `🐍 Мапуто: номинал «${state.currentBid.face}» зафиксирован — меняйте только количество (минимум ${Math.max(selMin || 1, 1)}).`;
+      hint.innerText = `🐍 Мапуто: понижать нельзя — поднимайте количество или номинал (минимум ${Math.max(selMin || 1, 1)} для «${uiBid.face}»).`;
     } else if (!selOk && selMin && uiBid.count < selMin) {
       hint.className = 'hint-line warn';
       hint.innerText = `Мало! Минимум для «${uiBid.face}»: ${selMin} — поднимите количество кнопкой +`;
