@@ -218,7 +218,7 @@
       <button type="button" id="btn-share-bot" class="btn btn-tg">🔗 Отправить игру другу</button>
     </div>
   </div>
-  <div class="version-label">Версия 0.2.7</div>
+  <div class="version-label">Версия 0.2.8</div>
 </div>
 
 <div id="screen-mp-menu" class="screen">
@@ -250,7 +250,7 @@
 
     <button type="button" id="btn-back-menu" class="btn btn-secondary">← Назад в меню</button>
   </div>
-  <div class="version-label">Версия 0.2.7</div>
+  <div class="version-label">Версия 0.2.8</div>
 </div>
 
 <div id="screen-lobby" class="screen">
@@ -273,7 +273,7 @@
 
     <button type="button" id="btn-leave-lobby" class="btn btn-danger" style="margin-top: 10px;">Выйти</button>
   </div>
-  <div class="version-label">Версия 0.2.7</div>
+  <div class="version-label">Версия 0.2.8</div>
 </div>
 
 <div id="screen-game" class="screen">
@@ -333,7 +333,7 @@ const FACE_ORDER = [2, 3, 4, 5, 6, 1];
 const BOT_DELAY = 4400;
 const BOT_STEP_DELAY = 3600;
 const MAX_PLAYERS = 5;
-const GAME_VERSION = '0.2.7';
+const GAME_VERSION = '0.2.8';
 const ROOM_CODE_LENGTH = 5;
 const JOIN_TIMEOUT_MS = 30000;
 const HEARTBEAT_INTERVAL = 10000;
@@ -1195,14 +1195,16 @@ function totalDiceInPlay() {
 // Минимальное количество для ставки на грань face после ставки prev.
 // Порядок номиналов: 2→3→4→5→6→1. Единица — старший номинал.
 // Повышение: либо больше количество (любая грань), либо то же количество с более старшим номиналом.
-// После единицы (старший номинал) — только повышение количества.
+// Понижать номинал нельзя. После единицы (старший номинал) — только повышение количества.
 // Первый ход раунда — не на единицы. В Мапуто единицы — не джокеры, но остаются старшим номиналом.
 function minimalRaiseCount(prev, face) {
   if (!prev) return face === 1 ? null : 1;
   const prevPos = FACE_ORDER.indexOf(prev.face);
   const newPos = FACE_ORDER.indexOf(face);
   if (prevPos < 0 || newPos < 0) return null;
-  return newPos > prevPos ? prev.count : prev.count + 1;
+  if (newPos > prevPos) return prev.count;      // номинал выше при том же количестве
+  if (newPos === prevPos) return prev.count + 1; // тот же номинал — только больше количество
+  return null;                                   // номинал ниже — запрещено
 }
 
 function isValidRaise(prev, count, face) {
@@ -1213,8 +1215,9 @@ function isValidRaise(prev, count, face) {
   const prevPos = FACE_ORDER.indexOf(prev.face);
   const newPos = FACE_ORDER.indexOf(face);
   if (prevPos < 0 || newPos < 0) return false;
-  if (newPos > prevPos) return count >= prev.count;
-  return count > prev.count;
+  if (newPos > prevPos) return count >= prev.count; // номинал выше — количество не меньше
+  if (newPos === prevPos) return count > prev.count; // тот же номинал — количество больше
+  return false;                                       // номинал ниже — запрещено
 }
 
 function defaultBid(prev) {
@@ -1693,12 +1696,20 @@ function renderGame() {
       btn.innerHTML = '<div class="pips">' + pipsHTML(f) + '</div>';
       btn.setAttribute('aria-label', 'Грань ' + f);
       // Первый ход раунда — нельзя заявлять единицы (старший номинал).
-      if (!state.currentBid && f === 1) btn.disabled = true;
+      // При наличии ставки — грани ниже текущего номинала по кругу заблокированы.
+      if (!state.currentBid) {
+        btn.disabled = (f === 1);
+      } else {
+        const prevPos = FACE_ORDER.indexOf(state.currentBid.face);
+        const fPos = FACE_ORDER.indexOf(f);
+        btn.disabled = (fPos < prevPos);
+      }
       btn.onclick = () => {
         if (btn.disabled) return;
-        uiBid.face = f;
         const minC = minimalRaiseCount(state.currentBid, f);
-        if (minC && uiBid.count < minC) uiBid.count = Math.min(minC, total);
+        if (minC === null) return;
+        uiBid.face = f;
+        if (uiBid.count < minC) uiBid.count = Math.min(minC, total);
         haptic('light');
         renderGame();
       };
@@ -1800,4 +1811,4 @@ window.addEventListener('resize', applyUiScale);
 window.addEventListener('orientationchange', applyUiScale);
 </script>
 </body>
-  </html>
+</html>
