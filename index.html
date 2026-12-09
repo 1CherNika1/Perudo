@@ -218,7 +218,7 @@
       <button type="button" id="btn-share-bot" class="btn btn-tg">🔗 Отправить игру другу</button>
     </div>
   </div>
-  <div class="version-label">Версия 0.2.8</div>
+  <div class="version-label">Версия 0.2.9</div>
 </div>
 
 <div id="screen-mp-menu" class="screen">
@@ -250,7 +250,7 @@
 
     <button type="button" id="btn-back-menu" class="btn btn-secondary">← Назад в меню</button>
   </div>
-  <div class="version-label">Версия 0.2.8</div>
+  <div class="version-label">Версия 0.2.9</div>
 </div>
 
 <div id="screen-lobby" class="screen">
@@ -273,7 +273,7 @@
 
     <button type="button" id="btn-leave-lobby" class="btn btn-danger" style="margin-top: 10px;">Выйти</button>
   </div>
-  <div class="version-label">Версия 0.2.8</div>
+  <div class="version-label">Версия 0.2.9</div>
 </div>
 
 <div id="screen-game" class="screen">
@@ -333,7 +333,7 @@ const FACE_ORDER = [2, 3, 4, 5, 6, 1];
 const BOT_DELAY = 4400;
 const BOT_STEP_DELAY = 3600;
 const MAX_PLAYERS = 5;
-const GAME_VERSION = '0.2.8';
+const GAME_VERSION = '0.2.9';
 const ROOM_CODE_LENGTH = 5;
 const JOIN_TIMEOUT_MS = 30000;
 const HEARTBEAT_INTERVAL = 10000;
@@ -1025,7 +1025,7 @@ function handleGuestMessage(fromId, data) {
 
   // Первое лобби в комнате всегда от хоста — запоминаем его peerId
   if (!hostPeerId) {
-    if (data.type !== 'LOBBY' && data.type !== 'PING') return;
+    if (data.type !== 'LOBBY' && data.type !== 'PING' && data.type !== 'STATE') return;
     hostPeerId = fromId;
   }
   // Сообщения других гостей игнорируем: играем только через хоста
