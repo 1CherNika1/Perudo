@@ -887,7 +887,14 @@ function handleHostData(fromId, data) {
       } else if (data.nick) {
         existing.name = data.nick;
       }
-      // После краткого разрыва сразу отдаём актуальное состояние
+      // FIX: подтверждаем гостю его реальный playerId и отдаём лобби/состояние.
+      // Это гарантирует совпадение state.myId на госте с id в state.players,
+      // даже если lib.selfId в модуле Trystero недоступен.
+      sendToGuest(playerId, {
+        type: 'WELCOME',
+        yourId: playerId,
+        players: lobbyListPayload()
+      });
       if (state.gameStarted) {
         sendToGuest(playerId, buildStatePayload(playerId));
       }
@@ -907,6 +914,13 @@ function handleHostData(fromId, data) {
 diceCount: 5,
       dice: [],
       eliminated: false
+    });
+    // FIX: шлём WELCOME сразу после регистрации гостя — до broadcastLobby,
+    // чтобы гость успел узнать свой id раньше, чем к нему придёт первое LOBBY.
+    sendToGuest(playerId, {
+      type: 'WELCOME',
+      yourId: playerId,
+      players: lobbyListPayload()
     });
     broadcastLobby();
   } else if (data.type === 'ACTION') {
@@ -958,7 +972,12 @@ async function joinOnlineRoom() {
     return;
   }
 
-  state.myId = lib.selfId;
+  // FIX: fallback — если у модуля нет selfId, берём trystRoom.selfId.
+  // Реальный id гостя всё равно перезапишется из WELCOME от хоста.
+  state.myId = lib.selfId || (trystRoom && trystRoom.selfId) || null;
+  if (!state.myId) {
+    console.warn('[perudo] selfId недоступен в модуле Trystero, ждём WELCOME от хоста');
+  }
 
   trystAction = bindAction(trystRoom, TRYSTERO_ACTION, (data, peerMeta) => {
     const fromId = peerMeta && typeof peerMeta === 'object' ? peerMeta.peerId : peerMeta;
@@ -1022,6 +1041,30 @@ function guestLostConnection() {
 
 function handleGuestMessage(fromId, data) {
   if (!data || !data.type) return;
+
+  // FIX: WELCOME может прийти раньше первого LOBBY/STATE — по нему
+  // фиксируем hostPeerId и записываем настоящий id гостя от хоста.
+  if (data.type === 'WELCOME') {
+    if (!hostPeerId) hostPeerId = fromId;
+    if (fromId !== hostPeerId) return;
+    lastHostSeen = Date.now();
+    if (data.yourId) state.myId = data.yourId;
+    if (!joinedConfirmed) {
+      joinedConfirmed = true;
+      clearAllTimers();
+      document.getElementById('btn-join-room').disabled = false;
+      setMpStatus('');
+      document.getElementById('lobby-code').innerText = roomCode;
+      document.getElementById('host-controls').style.display = 'none';
+      document.getElementById('guest-wait').style.display = 'block';
+      showScreen('screen-lobby');
+    }
+    if (data.players) {
+      state.players = data.players;
+      renderLobby();
+    }
+    return;
+  }
 
   // Первое лобби в комнате всегда от хоста — запоминаем его peerId
   if (!hostPeerId) {
@@ -1119,6 +1162,13 @@ function startMultiplayerGame() {
   if (state.players.length < 2) return;
   haptic('medium');
   state.gameStarted = true;
+  // FIX: перед стартом гарантируем, что все не-боты есть в connections —
+  // иначе гость, пришедший только что, может не получить первое STATE.
+  state.players.forEach(p => {
+    if (!p.isBot && p.id !== 'host' && !connections[p.id]) {
+      connections[p.id] = makeGuestConn(p.id);
+    }
+  });
   initMatch();
 }
 
@@ -1192,19 +1242,14 @@ function totalDiceInPlay() {
   return state.players.filter(p => !p.eliminated).reduce((s, p) => s + p.diceCount, 0);
 }
 
-// Минимальное количество для ставки на грань face после ставки prev.
-// Порядок номиналов: 2→3→4→5→6→1. Единица — старший номинал.
-// Повышение: либо больше количество (любая грань), либо то же количество с более старшим номиналом.
-// Понижать номинал нельзя. После единицы (старший номинал) — только повышение количества.
-// Первый ход раунда — не на единицы. В Мапуто единицы — не джокеры, но остаются старшим номиналом.
 function minimalRaiseCount(prev, face) {
   if (!prev) return face === 1 ? null : 1;
   const prevPos = FACE_ORDER.indexOf(prev.face);
   const newPos = FACE_ORDER.indexOf(face);
   if (prevPos < 0 || newPos < 0) return null;
-  if (newPos > prevPos) return prev.count;      // номинал выше при том же количестве
-  if (newPos === prevPos) return prev.count + 1; // тот же номинал — только больше количество
-  return null;                                   // номинал ниже — запрещено
+  if (newPos > prevPos) return prev.count;
+  if (newPos === prevPos) return prev.count + 1;
+  return null;
 }
 
 function isValidRaise(prev, count, face) {
@@ -1215,9 +1260,9 @@ function isValidRaise(prev, count, face) {
   const prevPos = FACE_ORDER.indexOf(prev.face);
   const newPos = FACE_ORDER.indexOf(face);
   if (prevPos < 0 || newPos < 0) return false;
-  if (newPos > prevPos) return count >= prev.count; // номинал выше — количество не меньше
-  if (newPos === prevPos) return count > prev.count; // тот же номинал — количество больше
-  return false;                                       // номинал ниже — запрещено
+  if (newPos > prevPos) return count >= prev.count;
+  if (newPos === prevPos) return count > prev.count;
+  return false;
 }
 
 function defaultBid(prev) {
@@ -1233,6 +1278,11 @@ function defaultBid(prev) {
 function initMatch() {
   clearAllTimers();
   document.getElementById('game-over-overlay').style.display = 'none';
+
+  // FIX: сбрасываем step перед новым матчем. Иначе, если прошлая партия
+  // закончилась (step === 'GAME_OVER' после quitToMenu), startRound
+  // тихо выйдет в первой строке — и STATE гостям не уйдёт.
+  state.step = 'IDLE';
 
   uiBid = null;
   state.roundNum = 0;
@@ -1273,7 +1323,6 @@ function startRound(starterIdx) {
   state.turnIndex = idx;
   const starter = state.players[idx];
 
-  // Мапуто не назначается автоматически: игрок с одним кубиком сам решает, объявлять ли его
   state.maputo = false;
 
   if (!starter.eliminated && starter.diceCount === 1) {
@@ -1290,7 +1339,6 @@ function startRound(starterIdx) {
   scheduleStep(() => startTurn(), 2800);
 }
 
-// Решение стартующего: объявить Мапуто или играть обычный раунд
 function applyMaputoDecision(player, declares) {
   if (state.step !== 'MAPUTO_CHOICE') return;
   state.maputo = !!declares;
@@ -1356,14 +1404,11 @@ function botDecide(bot) {
   const myCounts = {};
   (bot.dice || []).forEach(v => { myCounts[v] = (myCounts[v] || 0) + 1; });
 
-  // Единицы — джокеры: для обычной грани ожидание 1/3 на кость, для единиц 1/6.
-  // В Мапуто единицы — обычные кости (1/6 на любую грань).
   const jokersOn = !state.maputo;
   const ownFor = f => (f === 1 ? (myCounts[1] || 0) : (myCounts[f] || 0) + (jokersOn ? (myCounts[1] || 0) : 0));
   const expectedFor = f => ownFor(f) + hidden * (jokersOn ? (f === 1 ? 1 / 6 : 1 / 3) : 1 / 6);
 
   if (!prev) {
-    // Первый ход раунда — не на единицы (единица — старший номинал)
     const pool = [2, 3, 4, 5, 6];
     let best = null;
     for (const f of pool) {
@@ -1375,17 +1420,16 @@ function botDecide(bot) {
     return { count: count, face: best.face };
   }
 
-  // Оценка правдоподобности ставки соперника
   const surplus = prev.count - expectedFor(prev.face);
   let dudoChance = surplus > 1.2 ? 0.92 : surplus > 0.4 ? 0.5 : surplus > -0.3 ? 0.12 : 0.04;
-  if (Math.random() < dudoChance) return null; // «Не верю!»
+  if (Math.random() < dudoChance) return null;
 
   const options = [];
   for (const f of FACES) {
     const c = minimalRaiseCount(prev, f);
     if (c && c <= total) options.push({ face: f, count: c, expected: expectedFor(f) });
   }
-  if (!options.length) return null; // повысить нечем — только проверка
+  if (!options.length) return null;
 
   options.sort((a, b) => {
     const sa = a.count - a.expected;
@@ -1433,7 +1477,6 @@ function resolveDudo(callerId) {
   const bidderWins = actual >= bid.count;
   const loser = bidderWins ? caller : bidder;
 
-  // Все стаканы вскрываются: кости публичны до конца вскрытия
   state.reveal = {
     dice: {},
     bid: { count: bid.count, face: bid.face },
@@ -1503,7 +1546,7 @@ function processHumanAction(playerId, action, payload) {
     const face = payload && payload.face;
     if (!isValidRaise(state.currentBid, count, face)) return;
     state.currentBid = { playerId: playerId, count: count, face: face };
-    state.step = 'BOT_THINKING'; // блокируем повторные нажатия до передачи хода
+    state.step = 'BOT_THINKING';
     setLog(`🎲 ${player.name} заявляет: ${bidText(state.currentBid)}`);
     haptic('medium');
     syncState();
@@ -1565,7 +1608,16 @@ function setLog(text) {
 // ---------- Отрисовка ----------
 
 function renderGame() {
-  const me = state.players.find(p => p.id === state.myId);
+  // FIX: fallback для гостя. Если по какой-то причине state.myId не совпал
+  // с id в state.players (например, WELCOME ещё не дошёл), выбираем первого
+  // не-бота, который не хост, и фиксируем его как «себя». Раньше в этом
+  // случае renderGame тихо выходил, и экран игры оставался пустым —
+  // выглядело как «игра стартовала только у хоста».
+  let me = state.players.find(p => p.id === state.myId);
+  if (!me && state.mode === 'guest') {
+    me = state.players.find(p => !p.isBot && p.id !== 'host');
+    if (me) state.myId = me.id;
+  }
   if (!me) return;
 
   const currentPlayer = state.players[state.turnIndex];
@@ -1601,7 +1653,6 @@ function renderGame() {
     oppLayer.appendChild(div);
   });
 
-  // Полоса текущей ставки
   const strip = document.getElementById('bid-strip');
   if (state.currentBid) {
     const bidder = state.players.find(p => p.id === state.currentBid.playerId);
@@ -1611,7 +1662,6 @@ function renderGame() {
     strip.style.display = 'none';
   }
 
-  // Панель вскрытия
   const revealPanel = document.getElementById('reveal-panel');
   if (state.step === 'REVEAL' && state.reveal) {
     revealPanel.style.display = 'block';
@@ -1625,7 +1675,6 @@ function renderGame() {
     revealPanel.style.display = 'none';
   }
 
-  // Панель хода: количество, грань, кнопки
   const turnPanel = document.getElementById('turn-panel');
   const turnChoices = document.getElementById('turn-choices');
   const turnPrompt = document.getElementById('turn-prompt');
@@ -1680,13 +1729,11 @@ function renderGame() {
     qtyRow.appendChild(minusBtn); qtyRow.appendChild(countEl); qtyRow.appendChild(plusBtn);
     turnChoices.appendChild(qtyRow);
 
-    // Живое превью ставки
     const preview = document.createElement('div');
     preview.className = 'bid-preview';
     preview.innerText = `Ваша ставка: ${uiBid.count} × ${uiBid.face} (${uiBid.count} ${pluralForm(uiBid.count, faceName(uiBid.face))}${uiBid.face === 1 && !state.maputo ? ' — джокеры' : ''})`;
     turnChoices.appendChild(preview);
 
-    // Грани — как настоящие кубики в один ряд
     const grid = document.createElement('div');
     grid.className = 'face-grid';
     FACES.forEach(f => {
@@ -1695,8 +1742,6 @@ function renderGame() {
       btn.className = 'face-btn' + (uiBid.face === f ? ' sel' : '') + (f === 1 ? ' ace' : '');
       btn.innerHTML = '<div class="pips">' + pipsHTML(f) + '</div>';
       btn.setAttribute('aria-label', 'Грань ' + f);
-      // Первый ход раунда — нельзя заявлять единицы (старший номинал).
-      // При наличии ставки — грани ниже текущего номинала по кругу заблокированы.
       if (!state.currentBid) {
         btn.disabled = (f === 1);
       } else {
@@ -1717,7 +1762,6 @@ function renderGame() {
     });
     turnChoices.appendChild(grid);
 
-    // Подсказка: что можно и сколько минимум нужно
     const hint = document.createElement('div');
     hint.className = 'hint-line';
     const selMin = minimalRaiseCount(state.currentBid, uiBid.face);
@@ -1766,7 +1810,6 @@ function renderGame() {
     turnPanel.style.display = 'none';
   }
 
-  // Мои кости
   document.getElementById('my-name-label').innerText = `👤 ${me.name}`;
   document.getElementById('my-dice-count').innerText = me.eliminated ? 0 : ((me.dice || []).length || me.diceCount);
 
@@ -1784,7 +1827,6 @@ function renderGame() {
     diceWrap.appendChild(wrap.firstChild);
   });
 
-  // Окончание игры
   const gameOverOverlay = document.getElementById('game-over-overlay');
   if (state.step === 'GAME_OVER') {
     gameOverOverlay.style.display = 'flex';
