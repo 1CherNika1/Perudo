@@ -4,36 +4,174 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Перудо — Игра в кости</title>
+<script>
+(function() {
+  try {
+    var s = localStorage.getItem('perudo-skin');
+    if (s) document.documentElement.setAttribute('data-skin', s);
+  } catch (e) {}
+})();
+</script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  :root { --ui-scale: 1; }
-  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body {
-    margin: 0; padding: 10px; color: #eef2f7;
-    background: radial-gradient(120% 90% at 50% 0%, #1b3a5c 0%, #12253c 45%, #0a1422 100%) fixed;
-    display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+  :root {
+    --ui-scale: 1;
+    /* Classic theme (default) */
+    --bg-1: #1b3a5c;
+    --bg-2: #12253c;
+    --bg-3: #0a1422;
+    --card-a: 20, 34, 54;
+    --card-b: 10, 18, 30;
+    --panel-a: 16, 29, 47;
+    --panel-b: 8, 15, 26;
+    --accent: #f2c14e;
+    --accent-rgb: 242, 193, 78;
+    --accent-light: #d9a83c;
+    --accent-dark: #b07d1e;
+    --accent-shadow: #6e4c0e;
+    --danger-1: #b3282d;
+    --danger-2: #8c1d22;
+    --danger-shadow: #5c1114;
+    --text: #eef2f7;
+    --text-soft: #cfe0f2;
+    --text-muted: #9db6d4;
+    --die-1: #ffffff;
+    --die-2: #f2e6c8;
+    --pip: #263043;
+    --ace-pip: #b3282d;
+    --step-1: #22395c;
+    --step-2: #16283f;
+    --input-bg: rgba(8, 15, 26, 0.9);
+    --log-bg: rgba(8, 15, 26, 0.92);
+    --ok-green: #a5d6a7;
   }
+  :root[data-skin="pirate"] {
+    --bg-1: #4a2f1c;
+    --bg-2: #2a1a0e;
+    --bg-3: #140a04;
+    --card-a: 60, 40, 24;
+    --card-b: 30, 18, 8;
+    --panel-a: 52, 34, 20;
+    --panel-b: 24, 14, 6;
+    --accent: #e8b04c;
+    --accent-rgb: 232, 176, 76;
+    --accent-light: #c89432;
+    --accent-dark: #8f6a1e;
+    --accent-shadow: #5a4210;
+    --text: #f5e6c8;
+    --text-soft: #e0c89a;
+    --text-muted: #a88a5c;
+    --die-1: #fff8e8;
+    --die-2: #ecd9b0;
+    --pip: #3a2a1a;
+    --ace-pip: #a3241a;
+    --step-1: #54381e;
+    --step-2: #3a2712;
+    --input-bg: rgba(24, 14, 6, 0.9);
+    --log-bg: rgba(24, 14, 6, 0.92);
+  }
+  :root[data-skin="neon"] {
+    --bg-1: #2a0e40;
+    --bg-2: #1a0630;
+    --bg-3: #0a021a;
+    --card-a: 42, 18, 62;
+    --card-b: 22, 8, 42;
+    --panel-a: 36, 14, 56;
+    --panel-b: 16, 6, 34;
+    --accent: #00e5ff;
+    --accent-rgb: 0, 229, 255;
+    --accent-light: #00b8cc;
+    --accent-dark: #008a99;
+    --accent-shadow: #005560;
+    --danger-1: #ff2c7a;
+    --danger-2: #cc1f60;
+    --danger-shadow: #7a0e38;
+    --text: #e6f7ff;
+    --text-soft: #b8e0f0;
+    --text-muted: #6e8fa0;
+    --die-1: #f0f8ff;
+    --die-2: #c8dce8;
+    --pip: #1a1a2e;
+    --ace-pip: #ff2c7a;
+    --step-1: #3a1a5a;
+    --step-2: #25103a;
+    --input-bg: rgba(16, 6, 34, 0.9);
+    --log-bg: rgba(16, 6, 34, 0.92);
+  }
+  :root[data-skin="emerald"] {
+    --bg-1: #1c4a30;
+    --bg-2: #102a1a;
+    --bg-3: #06120a;
+    --card-a: 22, 54, 34;
+    --card-b: 10, 26, 14;
+    --panel-a: 20, 48, 30;
+    --panel-b: 8, 20, 10;
+    --accent: #8fd96e;
+    --accent-rgb: 143, 217, 110;
+    --accent-light: #6db84f;
+    --accent-dark: #4a8a34;
+    --accent-shadow: #2c551e;
+    --text: #eef7e8;
+    --text-soft: #c8e0b8;
+    --text-muted: #7a9a6a;
+    --die-1: #f5fae8;
+    --die-2: #dce8b8;
+    --pip: #1e3a1a;
+    --ace-pip: #b3282d;
+    --step-1: #2a5a3c;
+    --step-2: #1a3e26;
+    --input-bg: rgba(8, 20, 10, 0.9);
+    --log-bg: rgba(8, 20, 10, 0.92);
+  }
+
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    width: 100vw; height: 100vh;
+    overflow: hidden;
+  }
+  body {
+    color: var(--text);
+    background: radial-gradient(120% 90% at 50% 0%, var(--bg-1) 0%, var(--bg-2) 45%, var(--bg-3) 100%) fixed;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  #app-root {
+    position: fixed;
+    top: 0; left: 0;
+    width: 420px;
+    height: 880px;
+    padding: 10px;
+    box-sizing: border-box;
+    transform-origin: 0 0;
+  }
+  @media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+    #app-root {
+      border-radius: 18px;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.65), 0 0 0 1px rgba(var(--accent-rgb), 0.12);
+    }
+  }
+
   .screen { display: none; flex-direction: column; width: 100%; max-width: 520px; margin: 0 auto; height: 100%; }
   .screen.active { display: flex; }
   .version-label {
     position: fixed; right: 12px; bottom: 10px;
     font-size: calc(12px * var(--ui-scale)); color: rgba(238,242,247,0.6);
     background: rgba(0,0,0,0.35); padding: 5px 9px;
-    border-radius: 8px; pointer-events: none; border: 1px solid rgba(242,193,78,0.25);
+    border-radius: 8px; pointer-events: none; border: 1px solid rgba(var(--accent-rgb), 0.25);
   }
 
   .card-box {
-    background: linear-gradient(165deg, rgba(20,34,54,0.92), rgba(10,18,30,0.94));
+    background: linear-gradient(165deg, rgba(var(--card-a), 0.92), rgba(var(--card-b), 0.94));
     border-radius: 16px; padding: 16px; margin: auto 0;
-    border: 1px solid rgba(242,193,78,0.35);
+    border: 1px solid rgba(var(--accent-rgb), 0.35);
     box-shadow: 0 10px 30px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06);
   }
-  h1 { text-align: center; margin: 4px 0; font-size: calc(26px * var(--ui-scale)); color: #f2c14e; text-shadow: 0 2px 6px rgba(0,0,0,0.6); }
-  .subtitle { text-align: center; font-size: calc(13px * var(--ui-scale)); color: #9db6d4; margin-bottom: 12px; }
-  label { display: block; font-size: calc(13px * var(--ui-scale)); color: #cfe0f2; margin-bottom: 6px; font-weight: 600; }
+  h1 { text-align: center; margin: 4px 0; font-size: calc(26px * var(--ui-scale)); color: var(--accent); text-shadow: 0 2px 6px rgba(0,0,0,0.6); }
+  .subtitle { text-align: center; font-size: calc(13px * var(--ui-scale)); color: var(--text-muted); margin-bottom: 12px; }
+  label { display: block; font-size: calc(13px * var(--ui-scale)); color: var(--text-soft); margin-bottom: 6px; font-weight: 600; }
   input, select {
-    width: 100%; padding: 12px; border-radius: 10px; border: 1px solid rgba(242,193,78,0.4);
-    background: rgba(8,15,26,0.9); color: #fff; font-size: calc(16px * var(--ui-scale)); margin-bottom: 12px; outline: none;
+    width: 100%; padding: 12px; border-radius: 10px; border: 1px solid rgba(var(--accent-rgb), 0.4);
+    background: var(--input-bg); color: #fff; font-size: calc(16px * var(--ui-scale)); margin-bottom: 12px; outline: none;
   }
   .btn {
     width: 100%; padding: 14px; border: none; border-radius: 10px;
@@ -42,12 +180,46 @@
   }
   .btn:active { transform: scale(0.98); }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-  .btn-primary { background: linear-gradient(180deg, #d9a83c, #b07d1e); color: #201403; box-shadow: 0 3px 0 #6e4c0e; }
+  .btn-primary { background: linear-gradient(180deg, var(--accent-light), var(--accent-dark)); color: #201403; box-shadow: 0 3px 0 var(--accent-shadow); }
   .btn-accent { background: linear-gradient(180deg, #d05540, #a33423); color: #fff; box-shadow: 0 3px 0 #6d1e12; }
   .btn-tg { background: linear-gradient(180deg, #2f8fd4, #1e6cab); color: #fff; box-shadow: 0 3px 0 #14496f; }
-  .btn-secondary { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(242,193,78,0.35); }
-  .btn-danger { background: linear-gradient(180deg, #b3282d, #8c1d22); color: #fff; box-shadow: 0 3px 0 #5c1114; }
+  .btn-secondary { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(var(--accent-rgb), 0.35); }
+  .btn-danger { background: linear-gradient(180deg, var(--danger-1), var(--danger-2)); color: #fff; box-shadow: 0 3px 0 var(--danger-shadow); }
   .btn-sm { padding: 7px 11px; font-size: calc(12px * var(--ui-scale)); width: auto; }
+
+  .skin-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 4px; }
+  .skin-btn {
+    padding: 5px 3px 6px 3px;
+    border-radius: 8px;
+    border: 2px solid rgba(255,255,255,0.15);
+    background: rgba(0,0,0,0.35);
+    color: var(--text-soft);
+    font-size: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+    line-height: 1.2;
+  }
+  .skin-btn.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.25);
+    color: #fff;
+  }
+  .skin-btn:active { transform: scale(0.96); }
+  .skin-prev {
+    width: 100%; height: 18px;
+    border-radius: 4px;
+    margin-bottom: 4px;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .skin-prev-dot {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    width: 7px; height: 7px; border-radius: 50%;
+  }
 
   .arena {
     position: relative; flex: 1; display: flex; flex-direction: column;
@@ -63,14 +235,14 @@
   .player-badge {
     position: relative; padding: 5px 4px;
     background: rgba(6,13,24,0.55); border-radius: 10px;
-    border: 2px solid rgba(242,193,78,0.18); transition: all 0.25s;
+    border: 2px solid rgba(var(--accent-rgb), 0.18); transition: all 0.25s;
     pointer-events: auto;
   }
-  .player-badge.active-turn { border-color: #f2c14e; background: rgba(242,193,78,0.16); }
-  .player-badge.selectable { border-color: #d9a83c; cursor: pointer; animation: pulse 1.2s infinite; }
-  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(217,168,60,0.5); } 50% { box-shadow: 0 0 0 6px rgba(217,168,60,0); } }
+  .player-badge.active-turn { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.16); }
+  .player-badge.selectable { border-color: var(--accent-light); cursor: pointer; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.5); } 50% { box-shadow: 0 0 0 6px rgba(var(--accent-rgb), 0); } }
   .p-name { font-weight: bold; font-size: calc(12px * var(--ui-scale)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .p-stats { display: flex; justify-content: space-between; font-size: calc(11px * var(--ui-scale)); color: #9db6d4; margin-top: 3px; }
+  .p-stats { display: flex; justify-content: space-between; font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); margin-top: 3px; }
 
   .center-table {
     width: 100%; max-width: 360px; z-index: 15; margin: 8px 0 14px;
@@ -81,91 +253,88 @@
   }
   @keyframes logIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 .log-box {
-    background: rgba(8,15,26,0.92); border: 1px solid rgba(242,193,78,0.4); border-radius: 10px;
+    background: var(--log-bg); border: 1px solid rgba(var(--accent-rgb), 0.4); border-radius: 10px;
     padding: 8px 10px; text-align: center; font-size: calc(13px * var(--ui-scale)); line-height: 1.35;
     min-height: 48px; display: flex; align-items: center; justify-content: center;
-    margin: 0 0 6px 0; color: #dfe8f2;
+    margin: 0 0 6px 0; color: var(--text-soft);
   }
   .action-panel {
-    background: linear-gradient(170deg, rgba(16,29,47,0.94), rgba(8,15,26,0.94));
-    border-radius: 12px; padding: 10px; border: 1px solid rgba(242,193,78,0.35);
+    background: linear-gradient(170deg, rgba(var(--panel-a), 0.94), rgba(var(--panel-b), 0.94));
+    border-radius: 12px; padding: 10px; border: 1px solid rgba(var(--accent-rgb), 0.35);
     box-shadow: 0 8px 22px rgba(0,0,0,0.5);
   }
-  .panel-title { font-size: calc(12px * var(--ui-scale)); color: #f2c14e; margin-bottom: 6px; text-align: center; font-weight: bold; }
+  .panel-title { font-size: calc(12px * var(--ui-scale)); color: var(--accent); margin-bottom: 6px; text-align: center; font-weight: bold; }
   .grid-ranks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
   .grid-suits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .grid-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .choice-btn {
-    padding: 8px 2px; border-radius: 8px; border: 1px solid rgba(242,193,78,0.25);
-    background: rgba(20,36,58,0.9); color: #fff; font-weight: bold; font-size: calc(14px * var(--ui-scale)); cursor: pointer;
+    padding: 8px 2px; border-radius: 8px; border: 1px solid rgba(var(--accent-rgb), 0.25);
+    background: rgba(var(--card-a), 0.9); color: #fff; font-weight: bold; font-size: calc(14px * var(--ui-scale)); cursor: pointer;
   }
-  .choice-btn.in-hand { border-color: #f2c14e; background: rgba(242,193,78,0.22); }
+  .choice-btn.in-hand { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.22); }
   .choice-btn:disabled { opacity: 0.25; cursor: not-allowed; }
 
-  /* Панель ставки: кубики-кнопки и подсказки */
   .bid-preview {
-    text-align: center; font-size: calc(18px * var(--ui-scale)); font-weight: bold; color: #f2c14e;
+    text-align: center; font-size: calc(18px * var(--ui-scale)); font-weight: bold; color: var(--accent);
     letter-spacing: 1px; margin: 2px 0 8px 0; text-shadow: 0 2px 6px rgba(0,0,0,0.6);
   }
   .face-grid { display: flex; gap: 7px; justify-content: center; }
   .face-btn {
-    width: calc(42px * var(--ui-scale)); height: calc(42px * var(--ui-scale)); border-radius: 9px; border: 2px solid rgba(242,193,78,0.35);
-    background: linear-gradient(160deg, #ffffff, #f2e6c8); padding: 6px; cursor: pointer;
+    width: calc(42px * var(--ui-scale)); height: calc(42px * var(--ui-scale)); border-radius: 9px; border: 2px solid rgba(var(--accent-rgb), 0.35);
+    background: linear-gradient(160deg, var(--die-1), var(--die-2)); padding: 6px; cursor: pointer;
     box-shadow: 0 2px 5px rgba(0,0,0,0.5), inset 0 -2px 4px rgba(0,0,0,0.08);
     transition: transform 0.12s, box-shadow 0.12s;
   }
   .face-btn:active { transform: scale(0.94); }
-  .face-btn.sel { border-color: #f2c14e; background: linear-gradient(160deg, #ffe9a8, #f2c14e); box-shadow: 0 0 0 2px #f2c14e, 0 4px 10px rgba(0,0,0,0.5); }
+  .face-btn.sel { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 4px 10px rgba(0,0,0,0.5); }
   .face-btn:disabled { opacity: 0.22; cursor: not-allowed; box-shadow: none; }
   .face-btn .pips { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); width: 100%; height: 100%; }
-  .face-btn .pip { background: #263043; }
-  .face-btn.ace .pip, .die .pip.ace { background: #b3282d; }
-  .hint-line { font-size: calc(11.5px * var(--ui-scale)); text-align: center; margin-top: 7px; min-height: 15px; color: #9db6d4; line-height: 1.3; }
+  .face-btn .pip { background: var(--pip); }
+  .face-btn.ace .pip, .die .pip.ace { background: var(--ace-pip); }
+  .hint-line { font-size: calc(11.5px * var(--ui-scale)); text-align: center; margin-top: 7px; min-height: 15px; color: var(--text-muted); line-height: 1.3; }
   .hint-line.warn { color: #ff9a8a; font-weight: 600; }
 
   .answer-banner {
-    background: linear-gradient(170deg, rgba(16,29,47,0.95), rgba(8,15,26,0.95));
-    border: 2px solid #f2c14e; border-radius: 12px;
+    background: linear-gradient(170deg, rgba(var(--panel-a), 0.95), rgba(var(--panel-b), 0.95));
+    border: 2px solid var(--accent); border-radius: 12px;
     padding: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.6);
   }
   .answer-text { font-size: calc(13px * var(--ui-scale)); text-align: center; margin-bottom: 8px; font-weight: 600; }
   .answer-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
   .hand-zone {
-    background: linear-gradient(170deg, rgba(16,29,47,0.75), rgba(8,15,26,0.8));
-    border: 1px solid rgba(242,193,78,0.3); border-radius: 12px; padding: 8px; z-index: 20;
+    background: linear-gradient(170deg, rgba(var(--panel-a), 0.75), rgba(var(--panel-b), 0.8));
+    border: 1px solid rgba(var(--accent-rgb), 0.3); border-radius: 12px; padding: 8px; z-index: 20;
   }
-  .hand-header { display: flex; justify-content: space-between; font-size: calc(12px * var(--ui-scale)); margin-bottom: 6px; color: #cfe0f2; }
+  .hand-header { display: flex; justify-content: space-between; font-size: calc(12px * var(--ui-scale)); margin-bottom: 6px; color: var(--text-soft); }
   .lobby-list { list-style: none; padding: 0; margin: 10px 0; max-height: 190px; overflow-y: auto; }
-  .lobby-list li { background: rgba(255,255,255,0.07); border: 1px solid rgba(242,193,78,0.15); padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
-  .code-display { font-size: calc(30px * var(--ui-scale)); font-weight: bold; letter-spacing: 6px; text-align: center; color: #f2c14e; background: rgba(8,15,26,0.9); border: 1px solid rgba(242,193,78,0.35); padding: 8px; border-radius: 10px; margin: 8px 0; }
+  .lobby-list li { background: rgba(255,255,255,0.07); border: 1px solid rgba(var(--accent-rgb), 0.15); padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+  .code-display { font-size: calc(30px * var(--ui-scale)); font-weight: bold; letter-spacing: 6px; text-align: center; color: var(--accent); background: var(--log-bg); border: 1px solid rgba(var(--accent-rgb), 0.35); padding: 8px; border-radius: 10px; margin: 8px 0; }
 
   .game-over-overlay {
     position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(4,9,16,0.85); z-index: 1000;
+    background: rgba(0,0,0,0.82); z-index: 1000;
     display: none;
     align-items: center; justify-content: center;
     padding: 20px;
   }
 
-  /* --- Кости (светлые, яркие) --- */
   .dice-wrap { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 4px; max-height: 110px; overflow-y: auto; }
   .die {
-    width: calc(44px * var(--ui-scale)); height: calc(44px * var(--ui-scale)); 
-    background: linear-gradient(160deg, #ffffff, #f2e6c8); 
+    width: calc(44px * var(--ui-scale)); height: calc(44px * var(--ui-scale));
+    background: linear-gradient(160deg, var(--die-1), var(--die-2));
     border-radius: 9px;
     box-shadow: 0 2px 5px rgba(0,0,0,0.45), inset 0 -2px 4px rgba(0,0,0,0.08);
     padding: 7px; transition: transform 0.2s, box-shadow 0.2s;
   }
   .die .pips { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); width: 100%; height: 100%; }
-  .pip { width: calc(7px * var(--ui-scale)); height: calc(7px * var(--ui-scale)); border-radius: 50%; background: #263043; align-self: center; justify-self: center; }
-  .die.highlight { transform: translateY(-5px); box-shadow: 0 0 0 2px #f2c14e, 0 5px 10px rgba(0,0,0,0.5); }
-  .die.match { border: 2px solid #f2c14e; box-shadow: 0 0 10px rgba(242,193,78,0.9), 0 0 4px rgba(242,193,78,0.9); }
+  .pip { width: calc(7px * var(--ui-scale)); height: calc(7px * var(--ui-scale)); border-radius: 50%; background: var(--pip); align-self: center; justify-self: center; }
+  .die.highlight { transform: translateY(-5px); box-shadow: 0 0 0 2px var(--accent), 0 5px 10px rgba(0,0,0,0.5); }
+  .die.match { border: 2px solid var(--accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.9), 0 0 4px rgba(var(--accent-rgb), 0.9); }
   .die-sm { width: calc(25px * var(--ui-scale)); height: calc(25px * var(--ui-scale)); border-radius: 6px; padding: 3px; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
   .die-sm .pip { width: calc(4px * var(--ui-scale)); height: calc(4px * var(--ui-scale)); }
-  .die-sm .pip { background: #263043; }
+  .die-sm .pip { background: var(--pip); }
 
-  /* Встряхивание стакана */
   @keyframes shakeCup {
     0% { transform: rotate(0deg) translate(0, 0); }
     12% { transform: rotate(-8deg) translate(-3px, 2px); }
@@ -179,22 +348,24 @@
   .shake { animation: shakeCup 0.5s ease-in-out 2; }
 
   .bid-strip {
-    background: rgba(242,193,78,0.12); border: 1px solid rgba(242,193,78,0.55);
+    background: rgba(var(--accent-rgb), 0.12); border: 1px solid rgba(var(--accent-rgb), 0.55);
     border-radius: 10px; padding: 8px 10px; text-align: center;
-    font-size: calc(14px * var(--ui-scale)); font-weight: bold; color: #f2c14e; z-index: 15;
+    font-size: calc(14px * var(--ui-scale)); font-weight: bold; color: var(--accent); z-index: 15;
   }
   .bid-controls { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 6px 0; }
   .step-btn {
-    width: calc(46px * var(--ui-scale)); height: calc(42px * var(--ui-scale)); border-radius: 9px; border: 1px solid rgba(242,193,78,0.35);
-    background: linear-gradient(180deg, #22395c, #16283f); color: #fff; font-size: calc(20px * var(--ui-scale)); font-weight: bold; cursor: pointer;
+    width: calc(46px * var(--ui-scale)); height: calc(42px * var(--ui-scale)); border-radius: 9px; border: 1px solid rgba(var(--accent-rgb), 0.35);
+    background: linear-gradient(180deg, var(--step-1), var(--step-2)); color: #fff; font-size: calc(20px * var(--ui-scale)); font-weight: bold; cursor: pointer;
   }
   .step-btn:active { transform: scale(0.95); }
-  .bid-count { min-width: calc(54px * var(--ui-scale)); text-align: center; font-size: calc(24px * var(--ui-scale)); font-weight: bold; color: #f2c14e; }
+  .bid-count { min-width: calc(54px * var(--ui-scale)); text-align: center; font-size: calc(24px * var(--ui-scale)); font-weight: bold; color: var(--accent); }
   .reveal-dice-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center; }
   .answer-text { font-size: calc(13px * var(--ui-scale)); text-align: center; margin-bottom: 8px; font-weight: 600; }
 </style>
 </head>
 <body>
+
+<div id="app-root">
 
 <div id="screen-menu" class="screen active">
   <div class="card-box">
@@ -212,13 +383,18 @@
       <option value="5">5 игроков</option>
     </select>
 
-    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 6px;">
+    <div style="margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(var(--accent-rgb), 0.2);">
+      <label style="text-align: center; margin-bottom: 8px;">🎨 Скин оформления</label>
+      <div id="skin-picker" class="skin-picker"></div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px;">
       <button type="button" id="btn-start-solo" class="btn btn-primary">🎮 Одиночная игра (с ботами)</button>
       <button type="button" id="btn-open-mp" class="btn btn-accent">🌐 Мультиплеер (с разных телефонов)</button>
       <button type="button" id="btn-share-bot" class="btn btn-tg">🔗 Отправить игру другу</button>
     </div>
   </div>
-  <div class="version-label">Версия 0.2.9</div>
+  <div class="version-label">Версия 0.2.11</div>
 </div>
 
 <div id="screen-mp-menu" class="screen">
@@ -231,7 +407,7 @@
       <option value="online" selected>Интернет (любые сети)</option>
       <option value="lan">LAN — одна Wi-Fi сеть (быстрее)</option>
     </select>
-    <div id="mp-mode-hint" style="font-size: calc(12px * var(--ui-scale)); color:#a5d6a7; margin:-6px 0 12px 0;">Обычный режим: играет из любых сетей, где есть интернет.</div>
+    <div id="mp-mode-hint" style="font-size: calc(12px * var(--ui-scale)); color:var(--ok-green); margin:-6px 0 12px 0;">Обычный режим: играет из любых сетей, где есть интернет.</div>
 
     <label for="mp-signal">Сеть сигнализации:</label>
     <select id="mp-signal">
@@ -239,18 +415,18 @@
       <option value="mqtt">MQTT-брокеры</option>
       <option value="torrent">BitTorrent-трекеры</option>
     </select>
-    <div id="mp-signal-hint" style="font-size: calc(12px * var(--ui-scale)); color:#a5d6a7; margin:-6px 0 12px 0;">Сеть, через которую телефоны находят друг друга. Если комната не создаётся — смените её здесь.</div>
+    <div id="mp-signal-hint" style="font-size: calc(12px * var(--ui-scale)); color:var(--ok-green); margin:-6px 0 12px 0;">Сеть, через которую телефоны находят друг друга. Если комната не создаётся — смените её здесь.</div>
 
     <button type="button" id="btn-create-room" class="btn btn-primary" style="margin-bottom: 14px;">➕ Создать комнату</button>
 
     <label for="join-code">Или введите 5-значный код друга:</label>
     <input type="text" inputmode="numeric" id="join-code" placeholder="Например: 48193" maxlength="5">
     <button type="button" id="btn-join-room" class="btn btn-accent" style="margin-bottom: 8px;">🚪 Войти в комнату</button>
-    <div id="mp-status" style="text-align:center; font-size: calc(13px * var(--ui-scale)); color:#ffd54f; min-height:20px; margin-bottom:8px;"></div>
+    <div id="mp-status" style="text-align:center; font-size: calc(13px * var(--ui-scale)); color:var(--accent); min-height:20px; margin-bottom:8px;"></div>
 
     <button type="button" id="btn-back-menu" class="btn btn-secondary">← Назад в меню</button>
   </div>
-  <div class="version-label">Версия 0.2.9</div>
+  <div class="version-label">Версия 0.2.11</div>
 </div>
 
 <div id="screen-lobby" class="screen">
@@ -258,7 +434,7 @@
     <h1>Комната</h1>
     <div class="subtitle">Ждём подключения игроков (от 2 до 5)</div>
     <div id="lobby-code" class="code-display">-----</div>
-    <div id="relay-status" style="font-size: calc(12px * var(--ui-scale)); color:#a5d6a7; text-align:center; margin:-2px 0 10px 0;"></div>
+    <div id="relay-status" style="font-size: calc(12px * var(--ui-scale)); color:var(--ok-green); text-align:center; margin:-2px 0 10px 0;"></div>
 
     <button type="button" id="btn-invite-room" class="btn btn-tg" style="margin-bottom: 10px;">📨 Пригласить друга (с кодом)</button>
 
@@ -273,12 +449,12 @@
 
     <button type="button" id="btn-leave-lobby" class="btn btn-danger" style="margin-top: 10px;">Выйти</button>
   </div>
-  <div class="version-label">Версия 0.2.9</div>
+  <div class="version-label">Версия 0.2.11</div>
 </div>
 
 <div id="screen-game" class="screen">
   <div style="display:flex; justify-content:space-between; align-items:center;">
-    <span style="font-size: calc(12px * var(--ui-scale)); color:#a5d6a7;" id="dice-info">Кубиков в игре: —</span>
+    <span style="font-size: calc(12px * var(--ui-scale)); color:var(--ok-green);" id="dice-info">Кубиков в игре: —</span>
     <button type="button" id="btn-quit-game" class="btn btn-danger btn-sm">Выйти</button>
   </div>
 
@@ -300,13 +476,12 @@
     </div>
   </div>
 
-  <!-- Лог игры внизу -->
   <div id="game-log" class="log-box">Подготовка стаканов...</div>
 
   <div id="my-hand-zone" class="hand-zone">
     <div class="hand-header">
       <span id="my-name-label">Вы</span>
-      <span>Кубиков: <strong id="my-dice-count" style="color:#ffd54f;">5</strong></span>
+      <span>Кубиков: <strong id="my-dice-count" style="color:var(--accent);">5</strong></span>
     </div>
     <div id="my-dice" class="dice-wrap"></div>
   </div>
@@ -325,6 +500,8 @@
   </div>
 </div>
 
+</div><!-- /#app-root -->
+
 <script>
 const DICE_PER_PLAYER = 5;
 const FACES = [1, 2, 3, 4, 5, 6];
@@ -333,23 +510,62 @@ const FACE_ORDER = [2, 3, 4, 5, 6, 1];
 const BOT_DELAY = 4400;
 const BOT_STEP_DELAY = 3600;
 const MAX_PLAYERS = 5;
-const GAME_VERSION = '0.2.9';
+const GAME_VERSION = '0.2.11';
 const ROOM_CODE_LENGTH = 5;
 const JOIN_TIMEOUT_MS = 30000;
 const HEARTBEAT_INTERVAL = 10000;
 const HEARTBEAT_TIMEOUT = 35000;
+
+// ---------- Скины ----------
+
+const SKINS = [
+  { id: 'classic', name: 'Классика', prev1: '#1b3a5c', prev2: '#0a1422', dot: '#f2c14e' },
+  { id: 'pirate', name: 'Таверна', prev1: '#4a2f1c', prev2: '#140a04', dot: '#e8b04c' },
+  { id: 'neon', name: 'Неон', prev1: '#2a0e40', prev2: '#0a021a', dot: '#00e5ff' },
+  { id: 'emerald', name: 'Изумруд', prev1: '#1c4a30', prev2: '#06120a', dot: '#8fd96e' }
+];
+
+let currentSkin = 'classic';
+try { currentSkin = localStorage.getItem('perudo-skin') || 'classic'; } catch (e) {}
+if (!SKINS.some(s => s.id === currentSkin)) currentSkin = 'classic';
+document.documentElement.setAttribute('data-skin', currentSkin);
+
+function applySkin(id) {
+  if (!SKINS.some(s => s.id === id)) return;
+  currentSkin = id;
+  document.documentElement.setAttribute('data-skin', id);
+  try { localStorage.setItem('perudo-skin', id); } catch (e) {}
+  renderSkinPicker();
+}
+
+function renderSkinPicker() {
+  const picker = document.getElementById('skin-picker');
+  if (!picker) return;
+  picker.innerHTML = '';
+  SKINS.forEach(s => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'skin-btn' + (s.id === currentSkin ? ' active' : '');
+    btn.innerHTML =
+      '<div class="skin-prev" style="background: radial-gradient(60% 60% at 50% 30%, ' + s.prev1 + ', ' + s.prev2 + ');">' +
+        '<div class="skin-prev-dot" style="background: ' + s.dot + '; box-shadow: 0 0 6px ' + s.dot + ';"></div>' +
+      '</div>' + s.name;
+    btn.onclick = () => {
+      haptic('light');
+      applySkin(s.id);
+    };
+    picker.appendChild(btn);
+  });
+}
 
 // ---------- Сеть: Trystero (сигналинг через сеть Nostr, данные — напрямую P2P) ----------
 
 const TRYSTERO_APP_ID = 'perudo-tg';
 const ROOM_PREFIX = 'perudo-tg-';
 const TRYSTERO_ACTION = 'perudo-data';
-// Версия зафиксирована: API между версиями менялся, пин гарантирует совместимость.
 const TRYSTERO_VERSION = '0.23.0';
 const CDN_LOAD_TIMEOUT = 12000;
 
-// Два независимых источника модулей: esm.run (jsDelivr) и esm.sh (другая инфраструктура).
-// Если сеть режет один домен, пробуем второй.
 const SIGNAL_SOURCES = {
   nostr: [
     'https://esm.run/trystero@' + TRYSTERO_VERSION,
@@ -369,20 +585,15 @@ let signalNet = 'nostr';
 try { signalNet = localStorage.getItem('perudo-signal') || 'nostr'; } catch (e) {}
 if (!SIGNAL_SOURCES[signalNet]) signalNet = 'nostr';
 
-// LAN-режим: без STUN/TURN — только прямые host-кандидаты внутри одной Wi-Fi сети.
-// Обычный режим: встроенный STUN Trystero + открытый TURN openrelay (для продакшена лучше свой coturn).
 function getTrysteroConfig() {
   const base = {
     appId: TRYSTERO_APP_ID,
     password: 'perudo-room'
   };
   if (lanMode) {
-    // LAN-режим: без внешних STUN/TURN — только прямые host-кандидаты внутри одной Wi-Fi сети.
     base.rtcConfig = { iceServers: [] };
     return base;
   }
-  // Обычный режим: встроенный STUN Trystero + открытый TURN openrelay.
-  // В актуальных версиях Trystero настройки релеев сигнализации — в relayConfig.
   base.relayConfig = signalNet === 'nostr' ? { redundancy: 4 } : { redundancy: 2 };
   base.turnConfig = [{
     urls: [
@@ -405,8 +616,6 @@ function importWithTimeout(url, ms) {
   ]);
 }
 
-// Загрузка модуля с перебором независимых CDN и таймаутом: сеть, где домены
-// закрываются заглушками, больше не может «повесить» кнопку навсегда.
 async function loadTrystero(setStatus) {
   if (trystLib) return trystLib;
   const sources = SIGNAL_SOURCES[signalNet] || SIGNAL_SOURCES.nostr;
@@ -424,8 +633,6 @@ async function loadTrystero(setStatus) {
   throw lastErr || new Error('cdn-failed');
 }
 
-// Адаптер обработчиков: классические версии Trystero используют присваивание
-// room.onPeerJoin = fn, актуальные — вызов room.onPeerJoin(fn). Поддерживаем оба.
 function bindPeerHandler(room, name, cb) {
   try {
     if (typeof room[name] === 'function') room[name](cb);
@@ -435,8 +642,6 @@ function bindPeerHandler(room, name, cb) {
   }
 }
 
-// Адаптер действий: классические версии возвращают [send, get],
-// актуальные — объект { send, onMessage }. Поддерживаем оба.
 function bindAction(room, name, onMsg) {
   const act = room.makeAction(name);
   if (Array.isArray(act)) {
@@ -500,10 +705,10 @@ let state = {
 let lanMode = false;
 let trystRoom = null;
 let trystAction = null;
-let connections = {};      // хост: trystero peerId -> {open, send()}
-let knownPeers = new Set();  // участники, увиденные через onPeerJoin/Leave
-let connLastSeen = {};     // хост: время последней активности каждого гостя
-let hostPeerId = null;     // гость: trystero peerId создателя комнаты
+let connections = {};
+let knownPeers = new Set();
+let connLastSeen = {};
+let hostPeerId = null;
 let roomCode = '';
 let activeTimer = null;
 let joinRetryTimer = null;
@@ -515,8 +720,6 @@ let lastHostSeen = 0;
 let joinedConfirmed = false;
 let closingIntentionally = false;
 
-// Список участников комнаты: сначала официальный getPeers(),
-// при его отсутствии — наш собственный учёт по событиям join/leave.
 function roomPeers() {
   try {
     if (trystRoom && typeof trystRoom.getPeers === 'function') {
@@ -556,12 +759,9 @@ function generateRoomCode() {
   return String(Math.floor(min + Math.random() * (max - min + 1)));
 }
 
-// Безопасное закрытие: гасим обработчики старой комнаты, чтобы события
-// onPeerLeave от предыдущего сеанса не портили состояние новой игры.
 function detachTrystero() {
   closingIntentionally = true;
   if (trystAction) { try { trystAction.onMessage = null; } catch (e) {} }
-  // leave() сам отписывает обработчики событий комнаты
   try { if (trystRoom) trystRoom.leave(); } catch (e) {}
   trystRoom = null;
   trystAction = null;
@@ -572,16 +772,13 @@ function detachTrystero() {
   setTimeout(() => { closingIntentionally = false; }, 0);
 }
 
-// ВАЖНО: НЕ рвём соединение при pagehide. На мобильных браузерах это событие
-// срабатывает при сворачивании игры (например, чтобы переслать код комнаты),
-// и комната умирала молча — отсюда «то пускает, то нет». Мёртвых участников
-// убирает heartbeat по таймауту, а при закрытии вкладки сработает onPeerLeave.
-
 window.addEventListener('DOMContentLoaded', () => {
   const nickInput = document.getElementById('player-nick');
   if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) {
     nickInput.value = tg.initDataUnsafe.user.first_name;
   }
+
+  renderSkinPicker();
 
   document.getElementById('btn-start-solo').addEventListener('click', startSoloGame);
   document.getElementById('btn-open-mp').addEventListener('click', () => {
@@ -598,7 +795,7 @@ window.addEventListener('DOMContentLoaded', () => {
     signalNet = signalSelect.value;
     try { localStorage.setItem('perudo-signal', signalNet); } catch (e) {}
     updateSignalHint();
-    trystLib = null; // смену сети применяем при следующем подключении
+    trystLib = null;
   });
   updateSignalHint();
   document.getElementById('btn-create-room').addEventListener('click', createOnlineRoom);
@@ -728,8 +925,6 @@ async function createOnlineRoom() {
     knownPeers.add(pid);
     if (!connections[pid]) connections[pid] = makeGuestConn(pid);
     connLastSeen[pid] = Date.now();
-    // До старта игры сразу отдаём лобби — гость увидит комнату ещё до своего JOIN.
-    // Если игра уже идёт, вернувшемуся гостю состояние отдаст обработчик JOIN.
     if (!state.gameStarted) {
       sendToGuest(pid, { type: 'LOBBY', players: lobbyListPayload() });
     }
@@ -752,8 +947,6 @@ async function createOnlineRoom() {
   startRelayStatus();
 }
 
-// Индикатор доступности релеев сигнализации: хост видит, доходит ли сеть вообще.
-// Работает только если библиотека отдаёт getRelaySockets(), иначе строка пустая.
 function startRelayStatus() {
   const el = document.getElementById('relay-status');
   if (el) el.innerText = 'Сеть сигнализации: подключаемся...';
@@ -795,8 +988,6 @@ function sendToGuest(pid, obj) {
   trystAction.send(obj, pid);
 }
 
-// Игрок ушёл или замолчал: до начала игры — удаляем из лобби,
-// после — превращаем в бота, чтобы партия не останавливалась.
 function handleGuestDeparture(pid) {
   delete connections[pid];
   const leftPlayer = state.players.find(p => p.id === pid);
@@ -826,13 +1017,10 @@ function startHostHeartbeat() {
     Object.keys(connections).forEach(id => {
       const c = connections[id];
       if (!c || !c.open) return;
-      // До старта игры дублируем лобби: первая копия могла не дойти,
-      // пока канал данных только открывался.
       if (!state.gameStarted) {
         sendToGuest(id, { type: 'LOBBY', players: lobbyListPayload() });
       }
       sendToGuest(id, { type: 'PING' });
-      // Гость молчит дольше 35 сек — считаем его отключившимся
       if (connLastSeen[id] && now - connLastSeen[id] > HEARTBEAT_TIMEOUT) {
         handleGuestDeparture(id);
       }
@@ -880,16 +1068,12 @@ function handleHostData(fromId, data) {
 
     const existing = state.players.find(p => p.id === playerId);
     if (existing) {
-      // Возвращение гостя: если его место успел занять бот — возвращаем человека
       if (existing.isBot) {
         existing.isBot = false;
         existing.name = data.nick || existing.name.replace(' (Бот)', '');
       } else if (data.nick) {
         existing.name = data.nick;
       }
-      // FIX: подтверждаем гостю его реальный playerId и отдаём лобби/состояние.
-      // Это гарантирует совпадение state.myId на госте с id в state.players,
-      // даже если lib.selfId в модуле Trystero недоступен.
       sendToGuest(playerId, {
         type: 'WELCOME',
         yourId: playerId,
@@ -915,8 +1099,6 @@ diceCount: 5,
       dice: [],
       eliminated: false
     });
-    // FIX: шлём WELCOME сразу после регистрации гостя — до broadcastLobby,
-    // чтобы гость успел узнать свой id раньше, чем к нему придёт первое LOBBY.
     sendToGuest(playerId, {
       type: 'WELCOME',
       yourId: playerId,
@@ -972,8 +1154,6 @@ async function joinOnlineRoom() {
     return;
   }
 
-  // FIX: fallback — если у модуля нет selfId, берём trystRoom.selfId.
-  // Реальный id гостя всё равно перезапишется из WELCOME от хоста.
   state.myId = lib.selfId || (trystRoom && trystRoom.selfId) || null;
   if (!state.myId) {
     console.warn('[perudo] selfId недоступен в модуле Trystero, ждём WELCOME от хоста');
@@ -1008,7 +1188,6 @@ async function joinOnlineRoom() {
     setMpStatus(`Подключаемся... осталось ~${Math.max(0, JOIN_TIMEOUT_MS / 1000 - elapsed)} с`);
   }, 2000);
 
-  // Анонсируем себя всем участникам комнаты, пока не получим лобби от хоста
   joinRetryTimer = setInterval(() => {
     if (joinedConfirmed || !trystRoom) { clearInterval(joinRetryTimer); joinRetryTimer = null; return; }
     roomPeers().forEach(sendJoinTo);
@@ -1042,8 +1221,6 @@ function guestLostConnection() {
 function handleGuestMessage(fromId, data) {
   if (!data || !data.type) return;
 
-  // FIX: WELCOME может прийти раньше первого LOBBY/STATE — по нему
-  // фиксируем hostPeerId и записываем настоящий id гостя от хоста.
   if (data.type === 'WELCOME') {
     if (!hostPeerId) hostPeerId = fromId;
     if (fromId !== hostPeerId) return;
@@ -1066,20 +1243,16 @@ function handleGuestMessage(fromId, data) {
     return;
   }
 
-  // Первое лобби в комнате всегда от хоста — запоминаем его peerId
   if (!hostPeerId) {
     if (data.type !== 'LOBBY' && data.type !== 'PING' && data.type !== 'STATE') return;
     hostPeerId = fromId;
   }
-  // Сообщения других гостей игнорируем: играем только через хоста
   if (fromId !== hostPeerId) return;
 
   lastHostSeen = Date.now();
 
   if (data.type === 'PING') {
     trystAction.send({ type: 'PONG' }, hostPeerId);
-    // Хост на связи, но лобби могло потеряться — досылаем JOIN,
-    // в ответ хост разошлёт лобби всем заново.
     if (!joinedConfirmed) sendJoinTo(hostPeerId);
     return;
   }
@@ -1110,7 +1283,6 @@ function startGuestPing() {
     if (trystRoom && hostPeerId && roomPeers().indexOf(hostPeerId) >= 0) {
       trystAction.send({ type: 'PING' }, hostPeerId);
     }
-    // Хост молчит дольше 35 сек — считаем соединение потерянным
     if (joinedConfirmed && lastHostSeen && now - lastHostSeen > HEARTBEAT_TIMEOUT) {
       guestLostConnection();
     }
@@ -1162,8 +1334,6 @@ function startMultiplayerGame() {
   if (state.players.length < 2) return;
   haptic('medium');
   state.gameStarted = true;
-  // FIX: перед стартом гарантируем, что все не-боты есть в connections —
-  // иначе гость, пришедший только что, может не получить первое STATE.
   state.players.forEach(p => {
     if (!p.isBot && p.id !== 'host' && !connections[p.id]) {
       connections[p.id] = makeGuestConn(p.id);
@@ -1201,7 +1371,7 @@ function quitToMenu() {
 
 // ---------- Игровая логика (Перудо) ----------
 
-let uiBid = null; // локальная черновая ставка для панели хода (не сетевое состояние)
+let uiBid = null;
 
 const FACE_PIPS = {
   1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]
@@ -1242,12 +1412,27 @@ function totalDiceInPlay() {
   return state.players.filter(p => !p.eliminated).reduce((s, p) => s + p.diceCount, 0);
 }
 
+// Минимальное количество для перехода на указанную грань.
+// Учитывает: мапуто (нельзя менять номинал), удвоение при переходе на единицы (джокеры),
+// обычный порядок 2→3→4→5→6→1.
 function minimalRaiseCount(prev, face) {
   if (!prev) return face === 1 ? null : 1;
+
+  // Мапуто: менять номинал нельзя, только повышать количество той же грани.
+  if (state.maputo) {
+    if (face === prev.face) return prev.count + 1;
+    return null;
+  }
+
   const prevPos = FACE_ORDER.indexOf(prev.face);
   const newPos = FACE_ORDER.indexOf(face);
   if (prevPos < 0 || newPos < 0) return null;
-  if (newPos > prevPos) return prev.count;
+
+  if (newPos > prevPos) {
+    // Переход на единицы (джокеры) — минимум половина, округлённая вверх.
+    if (face === 1) return Math.ceil(prev.count / 2);
+    return prev.count;
+  }
   if (newPos === prevPos) return prev.count + 1;
   return null;
 }
@@ -1257,10 +1442,21 @@ function isValidRaise(prev, count, face) {
   if (!Number.isInteger(count) || count < 1 || count > total) return false;
   if (face < 1 || face > 6) return false;
   if (!prev) return face !== 1;
+
+  // Мапуто: только та же грань и строго большее количество.
+  if (state.maputo) {
+    return face === prev.face && count > prev.count;
+  }
+
   const prevPos = FACE_ORDER.indexOf(prev.face);
   const newPos = FACE_ORDER.indexOf(face);
   if (prevPos < 0 || newPos < 0) return false;
-  if (newPos > prevPos) return count >= prev.count;
+
+  if (newPos > prevPos) {
+    // Переход на единицы (джокеры): требуется count >= ceil(prev.count / 2)
+    if (face === 1) return count >= Math.ceil(prev.count / 2);
+    return count >= prev.count;
+  }
   if (newPos === prevPos) return count > prev.count;
   return false;
 }
@@ -1268,6 +1464,17 @@ function isValidRaise(prev, count, face) {
 function defaultBid(prev) {
   const total = totalDiceInPlay();
   if (!prev) return { count: 1, face: 2 };
+
+  // Мапуто: сразу подставляем ту же грань с +1 количеством.
+  if (state.maputo) {
+    return { count: Math.min(prev.count + 1, total), face: prev.face };
+  }
+
+  // Если предыдущая ставка уже на единицах (старший номинал) — можно только повысить количество.
+  if (prev.face === 1) {
+    return { count: Math.min(prev.count + 1, total), face: 1 };
+  }
+
   const prevPos = FACE_ORDER.indexOf(prev.face);
   if (prevPos >= 0 && prevPos < FACE_ORDER.length - 1) {
     return { count: prev.count, face: FACE_ORDER[prevPos + 1] };
@@ -1279,9 +1486,6 @@ function initMatch() {
   clearAllTimers();
   document.getElementById('game-over-overlay').style.display = 'none';
 
-  // FIX: сбрасываем step перед новым матчем. Иначе, если прошлая партия
-  // закончилась (step === 'GAME_OVER' после quitToMenu), startRound
-  // тихо выйдет в первой строке — и STATE гостям не уйдёт.
   state.step = 'IDLE';
 
   uiBid = null;
@@ -1308,7 +1512,6 @@ function startRound(starterIdx) {
   uiBid = null;
   state.shakeKey = (state.shakeKey || 0) + 1;
 
-  // Каждый игрок встряхивает стакан: кости видит только он сам
   state.players.forEach(p => {
     p.dice = [];
     if (p.eliminated) return;
@@ -1344,7 +1547,7 @@ function applyMaputoDecision(player, declares) {
   state.maputo = !!declares;
   state.step = 'BOT_THINKING';
   setLog(declares
-    ? `🐍 ${player.name} объявляет МАПУТО! Единицы — не джокеры, считаются как обычные кости.`
+    ? `🐍 ${player.name} объявляет МАПУТО! Единицы — не джокеры, считаются как обычные кости. Номинал менять нельзя — только повышать количество.`
     : `🎲 ${player.name} решает играть обычный раунд.`);
   syncState();
   scheduleStep(() => startTurn(), 2400);
@@ -1608,11 +1811,6 @@ function setLog(text) {
 // ---------- Отрисовка ----------
 
 function renderGame() {
-  // FIX: fallback для гостя. Если по какой-то причине state.myId не совпал
-  // с id в state.players (например, WELCOME ещё не дошёл), выбираем первого
-  // не-бота, который не хост, и фиксируем его как «себя». Раньше в этом
-  // случае renderGame тихо выходил, и экран игры оставался пустым —
-  // выглядело как «игра стартовала только у хоста».
   let me = state.players.find(p => p.id === state.myId);
   if (!me && state.mode === 'guest') {
     me = state.players.find(p => !p.isBot && p.id !== 'host');
@@ -1698,16 +1896,16 @@ function renderGame() {
     maputoRow.appendChild(maputoYes); maputoRow.appendChild(maputoNo);
     turnChoices.appendChild(maputoRow);
     const maputoHint = document.createElement('div');
-    maputoHint.style.cssText = 'font-size: calc(11px * var(--ui-scale));color:#a5d6a7;margin-top:6px;text-align:center;';
-    maputoHint.innerText = 'В Мапуто единицы — не джокеры. Номиналы по кругу: 2→3→4→5→6→1.';
+    maputoHint.style.cssText = 'font-size: calc(11px * var(--ui-scale));color:var(--ok-green);margin-top:6px;text-align:center;';
+    maputoHint.innerText = 'В Мапуто единицы — не джокеры, а номинал нельзя менять — только повышать количество.';
     turnChoices.appendChild(maputoHint);
   } else if (isMyTurn && state.step === 'BID') {
     if (!uiBid) uiBid = defaultBid(state.currentBid);
     turnPanel.style.display = 'block';
     turnPrompt.innerText = state.currentBid
-      ? `Ставка: ${bidText(state.currentBid)}. Ваш ход:${state.maputo ? ' (МАПУТО — единицы без джокера)' : ''}`
+      ? `Ставка: ${bidText(state.currentBid)}. Ваш ход:${state.maputo ? ' (МАПУТО — номинал менять нельзя)' : ''}`
       : (state.maputo
-        ? '🐍 МАПУТО! Первый ход: любая грань, кроме единиц. Единицы тут без джокера.'
+        ? '🐍 МАПУТО! Первый ход: любая грань, кроме единиц. Номинал менять будет нельзя.'
         : 'Первый ход раунда: сделайте ставку (не на единицы)');
 
     turnChoices.innerHTML = '';
@@ -1731,7 +1929,7 @@ function renderGame() {
 
     const preview = document.createElement('div');
     preview.className = 'bid-preview';
-    preview.innerText = `Ваша ставка: ${uiBid.count} × ${uiBid.face} (${uiBid.count} ${pluralForm(uiBid.count, faceName(uiBid.face))}${uiBid.face === 1 && !state.maputo ? ' — джокеры' : ''})`;
+    preview.innerText = `Ваша ставка: ${uiBid.count} × ${uiBid.face} (${uiBid.count} ${pluralForm(uiBid.count, faceName(uiBid.face))}${uiBid.face === 1 && !state.maputo ? ' — джокеры' : ''})` + (state.maputo ? ' • 🐍' : '');
     turnChoices.appendChild(preview);
 
     const grid = document.createElement('div');
@@ -1744,6 +1942,9 @@ function renderGame() {
       btn.setAttribute('aria-label', 'Грань ' + f);
       if (!state.currentBid) {
         btn.disabled = (f === 1);
+      } else if (state.maputo) {
+        // Мапуто: только текущая грань разрешена
+        btn.disabled = (f !== state.currentBid.face);
       } else {
         const prevPos = FACE_ORDER.indexOf(state.currentBid.face);
         const fPos = FACE_ORDER.indexOf(f);
@@ -1753,8 +1954,14 @@ function renderGame() {
         if (btn.disabled) return;
         const minC = minimalRaiseCount(state.currentBid, f);
         if (minC === null) return;
+        const prevFace = uiBid.face;
         uiBid.face = f;
-        if (uiBid.count < minC) uiBid.count = Math.min(minC, total);
+        // При переходе на единицы (джокеры) — СРАЗУ ставим минимальное количество (половина от прежней ставки)
+        if (state.currentBid && f === 1 && prevFace !== 1) {
+          uiBid.count = Math.min(minC, total);
+        } else if (uiBid.count < minC) {
+          uiBid.count = Math.min(minC, total);
+        }
         haptic('light');
         renderGame();
       };
@@ -1768,17 +1975,21 @@ function renderGame() {
     const selOk = isValidRaise(state.currentBid, uiBid.count, uiBid.face);
     if (!state.currentBid) {
       hint.innerText = state.maputo
-        ? '🐍 Мапуто: первая ставка — любая грань, кроме единиц. Единицы — без джокера, но старший номинал.'
+        ? '🐍 Мапуто: первая ставка — любая грань, кроме единиц. Единицы — без джокера. Дальше номинал менять нельзя.'
         : 'Первый ход: любая грань, кроме единиц. 1 — джокер и старший номинал (порядок: 2→3→4→5→6→1).';
     } else if (!selOk && selMin && uiBid.count < selMin) {
       hint.className = 'hint-line warn';
-      hint.innerText = `Мало! Минимум для «${uiBid.face}»: ${selMin} — поднимите количество кнопкой +`;
+      hint.innerText = state.maputo
+        ? `Мало! Минимум: ${selMin} — поднимите количество кнопкой +`
+        : `Мало! Минимум для «${uiBid.face}»: ${selMin} — поднимите количество кнопкой +`;
     } else if (!selOk) {
       hint.className = 'hint-line warn';
-      hint.innerText = 'Ставка слабее текущей: поднимите количество или номинал.';
+      hint.innerText = state.maputo
+        ? '🐍 Мапуто: номинал менять нельзя, только количество.'
+        : 'Ставка слабее текущей: поднимите количество или номинал.';
     } else {
       hint.innerText = state.maputo
-        ? '🐍 Мапуто: единицы — без джокера. Номиналы по кругу: 2→3→4→5→6→1.'
+        ? '🐍 Мапуто: единицы — без джокера. Номинал менять нельзя, только количество.'
         : '1 — джокер и старший номинал. Номиналы по кругу: 2→3→4→5→6→1.';
     }
     turnChoices.appendChild(hint);
@@ -1843,14 +2054,25 @@ function renderGame() {
     gameOverOverlay.style.display = 'none';
   }
 }
-// ---------- Масштаб интерфейса ----------
-function applyUiScale() {
-  const s = Math.min(1.5, Math.max(0.85, Math.min(window.innerWidth / 420, window.innerHeight / 780)));
-  document.documentElement.style.setProperty('--ui-scale', s.toFixed(3));
+
+// ---------- Масштабирование всего игрового кадра под любой экран ----------
+// Вся вёрстка лежит внутри #app-root фиксированного размера 420×880 (портретный телефон).
+// На ПК кадр центрируется и пропорционально увеличивается; на телефоне — занимает почти весь экран.
+function applyAppScale() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const DW = 420;
+  const DH = 880;
+  const scale = Math.min(w / DW, h / DH, 2.4);
+  const x = (w - DW * scale) / 2;
+  const y = (h - DH * scale) / 2;
+  const appRoot = document.getElementById('app-root');
+  if (!appRoot) return;
+  appRoot.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
 }
-applyUiScale();
-window.addEventListener('resize', applyUiScale);
-window.addEventListener('orientationchange', applyUiScale);
+applyAppScale();
+window.addEventListener('resize', applyAppScale);
+window.addEventListener('orientationchange', applyAppScale);
 </script>
 </body>
 </html>
