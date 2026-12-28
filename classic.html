@@ -392,6 +392,7 @@
       <button type="button" id="btn-start-solo" class="btn btn-primary">🎮 Одиночная игра (с ботами)</button>
       <button type="button" id="btn-open-mp" class="btn btn-accent">🌐 Мультиплеер (с разных телефонов)</button>
       <button type="button" id="btn-share-bot" class="btn btn-tg">🔗 Отправить игру другу</button>
+      <a href="index.html" class="btn btn-secondary" style="display:block;text-align:center;text-decoration:none;">💥 Новая версия (Хаос)</a>
     </div>
   </div>
   <div class="version-label">Версия 0.2.11</div>
@@ -572,12 +573,12 @@ const SIGNAL_SOURCES = {
     'https://esm.sh/trystero@' + TRYSTERO_VERSION
   ],
   mqtt: [
-    'https://esm.run/@trystero-p2p/mqtt@' + TRYSTERO_VERSION,
-    'https://esm.sh/@trystero-p2p/mqtt@' + TRYSTERO_VERSION
+    'https://esm.run/trystero@' + TRYSTERO_VERSION + '/mqtt',
+    'https://esm.sh/trystero@' + TRYSTERO_VERSION + '/mqtt'
   ],
   torrent: [
-    'https://esm.run/@trystero-p2p/torrent@' + TRYSTERO_VERSION,
-    'https://esm.sh/@trystero-p2p/torrent@' + TRYSTERO_VERSION
+    'https://esm.run/trystero@' + TRYSTERO_VERSION + '/torrent',
+    'https://esm.sh/trystero@' + TRYSTERO_VERSION + '/torrent'
   ]
 };
 
@@ -618,17 +619,25 @@ function importWithTimeout(url, ms) {
 
 async function loadTrystero(setStatus) {
   if (trystLib) return trystLib;
-  const sources = SIGNAL_SOURCES[signalNet] || SIGNAL_SOURCES.nostr;
+  let sources = SIGNAL_SOURCES[signalNet] || SIGNAL_SOURCES.nostr;
   let lastErr = null;
-  for (let i = 0; i < sources.length; i++) {
-    if (setStatus) setStatus('Загружаем сетевой модуль (источник ' + (i + 1) + ' из ' + sources.length + ')...');
-    try {
-      trystLib = await importWithTimeout(sources[i], CDN_LOAD_TIMEOUT);
-      return trystLib;
-    } catch (e) {
-      lastErr = e;
-      trystLib = null;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < sources.length; i++) {
+      if (setStatus) setStatus('Загружаем сетевой модуль (источник ' + (i + 1) + ' из ' + sources.length + ')...');
+      try {
+        trystLib = await importWithTimeout(sources[i], CDN_LOAD_TIMEOUT);
+        return trystLib;
+      } catch (e) {
+        lastErr = e;
+        trystLib = null;
+      }
     }
+    if (signalNet !== 'nostr') {
+      signalNet = 'nostr'; sources = SIGNAL_SOURCES.nostr;
+      try { localStorage.setItem('perudo-signal', 'nostr'); } catch (e2) {}
+      try { const sig = document.getElementById('mp-signal'); if (sig) sig.value = 'nostr'; if (typeof updateSignalHint === 'function') updateSignalHint(); } catch (e2) {}
+      if (setStatus) setStatus('Сеть недоступна, переключаемся на NOSTR...');
+    } else break;
   }
   throw lastErr || new Error('cdn-failed');
 }

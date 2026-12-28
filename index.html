@@ -860,8 +860,8 @@ const TRYSTERO_VERSION = '0.23.0';
 const CDN_LOAD_TIMEOUT = 12000;
 const SIGNAL_SOURCES = {
   nostr: ['https://esm.run/trystero@'+TRYSTERO_VERSION, 'https://esm.sh/trystero@'+TRYSTERO_VERSION],
-  mqtt:  ['https://esm.run/@trystero-p2p/mqtt@'+TRYSTERO_VERSION, 'https://esm.sh/@trystero-p2p/mqtt@'+TRYSTERO_VERSION],
-  torrent: ['https://esm.run/@trystero-p2p/torrent@'+TRYSTERO_VERSION, 'https://esm.sh/@trystero-p2p/torrent@'+TRYSTERO_VERSION]
+  mqtt:  ['https://esm.run/trystero@'+TRYSTERO_VERSION+'/mqtt', 'https://esm.sh/trystero@'+TRYSTERO_VERSION+'/mqtt'],
+  torrent: ['https://esm.run/trystero@'+TRYSTERO_VERSION+'/torrent', 'https://esm.sh/trystero@'+TRYSTERO_VERSION+'/torrent']
 };
 let signalNet = 'nostr';
 try { signalNet = localStorage.getItem('perudo-signal') || 'nostr'; } catch(e){}
@@ -880,12 +880,20 @@ function importWithTimeout(url, ms) {
 }
 async function loadTrystero(setStatus) {
   if (trystLib) return trystLib;
-  const sources = SIGNAL_SOURCES[signalNet] || SIGNAL_SOURCES.nostr;
+  let sources = SIGNAL_SOURCES[signalNet] || SIGNAL_SOURCES.nostr;
   let lastErr = null;
-  for (let i = 0; i < sources.length; i++) {
-    if (setStatus) setStatus('Загружаем модуль ('+(i+1)+'/'+sources.length+')...');
-    try { trystLib = await importWithTimeout(sources[i], CDN_LOAD_TIMEOUT); return trystLib; }
-    catch(e) { lastErr = e; trystLib = null; }
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < sources.length; i++) {
+      if (setStatus) setStatus('Загружаем модуль ('+(i+1)+'/'+sources.length+')...');
+      try { trystLib = await importWithTimeout(sources[i], CDN_LOAD_TIMEOUT); return trystLib; }
+      catch(e) { lastErr = e; trystLib = null; }
+    }
+    if (signalNet !== 'nostr') {
+      signalNet = 'nostr'; sources = SIGNAL_SOURCES.nostr;
+      try { localStorage.setItem('perudo-signal', 'nostr'); } catch(e2){}
+      try { const sig = document.getElementById('mp-signal'); if (sig) sig.value = 'nostr'; if (typeof updateSignalHint === 'function') updateSignalHint(); } catch(e2){}
+      if (setStatus) setStatus('Сеть недоступна, переключаемся на NOSTR...');
+    } else break;
   }
   throw lastErr || new Error('cdn-failed');
 }
@@ -1051,8 +1059,10 @@ function renderIsoTable() {
   state.players.forEach((p, idx) => {
     const pos = positions[idx];
     if (!pos) return;
+    const peeked = (state.peekPeers && (state.peekPeers[state.myId] || []).indexOf(p.id) >= 0) ? (p.dice || []) : null;
     const pileArr = (isReveal && state.reveal && state.reveal.dice[p.id]) ? state.reveal.dice[p.id]
-      : (state.auditAll ? ((state.mode === 'guest' && state.auditDice) ? (state.auditDice[p.id] || null) : (p.dice || null)) : null);
+      : (state.auditAll ? ((state.mode === 'guest' && state.auditDice) ? (state.auditDice[p.id] || null) : (p.dice || null))
+      : (peeked && peeked.length ? peeked : null));
     const rcDie = (!isReveal && state.rollcallDice && state.rollcallDice[p.id] !== undefined) ? state.rollcallDice[p.id] : null;
     let lblShift = 0;
     if (pileArr && pileArr.length) {
@@ -1062,7 +1072,7 @@ function renderIsoTable() {
       const pileX = Math.max(pileW / 2 + 2, Math.min(400 - pileW / 2 - 2, pos.x - 6));
       pile.style.left = pileX + 'px';
       pile.style.top = (pos.y + 4) + 'px';
-      const bidFace = (isReveal && state.reveal) ? state.reveal.bid?.face : null;
+      const bidFace = (isReveal && state.reveal) ? state.reveal.bid?.face : (peeked && peeked.length ? (state.currentBid ? state.currentBid.face : null) : null);
       lblShift = 48;
       pileArr.forEach((v, i) => {
         const d = document.createElement('div');
@@ -1094,7 +1104,7 @@ function renderIsoTable() {
     cup.style.top = pos.y + 'px';
     if (p.id === currentId) cup.classList.add('current');
     if (p.eliminated) cup.classList.add('eliminated');
-    if (isReveal) cup.classList.add('lifted');
+    if (isReveal || (peeked && peeked.length)) cup.classList.add('lifted');
     const cardCount = p.cardCount || (p.cards ? p.cards.length : 0);
     const cardBadge = (state.chaos && cardCount > 0 && !p.eliminated) ? ' 🃏' + cardCount : '';
     cup.innerHTML = isoCupSVG() + '<div class="iso-cup-label">' + (p.isBot ? '🤖' : '👤') + ' ' + esc(p.name) + (p.eliminated ? ' 💀' : '') + cardBadge + '</div>';
