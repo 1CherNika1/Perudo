@@ -569,7 +569,7 @@ const BOT_STEP_DELAY = 3600;
 const MAX_PLAYERS = 5;
 const GAME_VERSION = '0.4.1';
 const ROOM_CODE_LENGTH = 5;
-const JOIN_TIMEOUT_MS = 30000;
+const JOIN_TIMEOUT_MS = 20000;
 const HEARTBEAT_INTERVAL = 10000;
 const HEARTBEAT_TIMEOUT = 35000;
 const HAND_LIMIT = 2;
@@ -868,6 +868,20 @@ try { signalNet = localStorage.getItem('perudo-signal') || 'nostr'; } catch(e){}
 if (!SIGNAL_SOURCES[signalNet]) signalNet = 'nostr';
 let trystLib = null;
 
+// Параметры ссылки-приглашения: ?room=12345&net=nostr&lan=0&chaos=1
+let launchRoomCode = '', launchLan = null, launchChaos = null;
+(function parseLaunchParams() {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const rc = (q.get('room') || '').replace(/\D/g, '');
+    if (rc.length === ROOM_CODE_LENGTH) launchRoomCode = rc;
+    const net = (q.get('net') || '').toLowerCase();
+    if (net && SIGNAL_SOURCES[net]) { signalNet = net; try { localStorage.setItem('perudo-signal', net); } catch(e){} }
+    if (q.get('lan') === '1') launchLan = true; else if (q.get('lan') === '0') launchLan = false;
+    if (q.get('chaos') === '1') launchChaos = true; else if (q.get('chaos') === '0') launchChaos = false;
+  } catch(e) {}
+})();
+
 function getTrysteroConfig() {
   const base = { appId: TRYSTERO_APP_ID, password: 'perudo-room' };
   if (lanMode) { base.rtcConfig = { iceServers: [] }; return base; }
@@ -878,24 +892,31 @@ function getTrysteroConfig() {
 function importWithTimeout(url, ms) {
   return Promise.race([ import(url), new Promise((_, rej) => setTimeout(() => rej(new Error('cdn-timeout')), ms)) ]);
 }
+function netLabel() {
+  return signalNet === 'nostr' ? 'NOSTR' : signalNet === 'mqtt' ? 'MQTT' : 'TORRENT';
+}
 async function loadTrystero(setStatus) {
   if (trystLib) return trystLib;
-  let sources = SIGNAL_SOURCES[signalNet] || SIGNAL_SOURCES.nostr;
-  let lastErr = null;
-  for (let pass = 0; pass < 2; pass++) {
+  let net = signalNet;
+  let sources = SIGNAL_SOURCES[net] || SIGNAL_SOURCES.nostr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let lastErr = null;
     for (let i = 0; i < sources.length; i++) {
       if (setStatus) setStatus('Загружаем модуль ('+(i+1)+'/'+sources.length+')...');
       try { trystLib = await importWithTimeout(sources[i], CDN_LOAD_TIMEOUT); return trystLib; }
       catch(e) { lastErr = e; trystLib = null; }
     }
-    if (signalNet !== 'nostr') {
-      signalNet = 'nostr'; sources = SIGNAL_SOURCES.nostr;
-      try { localStorage.setItem('perudo-signal', 'nostr'); } catch(e2){}
-      try { const sig = document.getElementById('mp-signal'); if (sig) sig.value = 'nostr'; if (typeof updateSignalHint === 'function') updateSignalHint(); } catch(e2){}
+    if (net !== 'nostr') {
       if (setStatus) setStatus('Сеть недоступна, переключаемся на NOSTR...');
-    } else break;
+      net = 'nostr'; signalNet = 'nostr';
+      try { localStorage.setItem('perudo-signal','nostr'); } catch(e){}
+      try { const sigEl = document.getElementById('mp-signal'); if (sigEl) sigEl.value = 'nostr'; } catch(e){}
+      sources = SIGNAL_SOURCES.nostr;
+      continue;
+    }
+    throw lastErr || new Error('cdn-failed');
   }
-  throw lastErr || new Error('cdn-failed');
+  throw new Error('cdn-failed');
 }
 function bindPeerHandler(room, name, cb) {
   try { if (typeof room[name] === 'function') room[name](cb); else room[name] = cb; } catch(e){ try { room[name] = cb; } catch(e2){} }
@@ -1059,10 +1080,8 @@ function renderIsoTable() {
   state.players.forEach((p, idx) => {
     const pos = positions[idx];
     if (!pos) return;
-    const peeked = (state.peekPeers && (state.peekPeers[state.myId] || []).indexOf(p.id) >= 0) ? (p.dice || []) : null;
     const pileArr = (isReveal && state.reveal && state.reveal.dice[p.id]) ? state.reveal.dice[p.id]
-      : (state.auditAll ? ((state.mode === 'guest' && state.auditDice) ? (state.auditDice[p.id] || null) : (p.dice || null))
-      : (peeked && peeked.length ? peeked : null));
+      : (state.auditAll ? ((state.mode === 'guest' && state.auditDice) ? (state.auditDice[p.id] || null) : (p.dice || null)) : null);
     const rcDie = (!isReveal && state.rollcallDice && state.rollcallDice[p.id] !== undefined) ? state.rollcallDice[p.id] : null;
     let lblShift = 0;
     if (pileArr && pileArr.length) {
@@ -1072,7 +1091,7 @@ function renderIsoTable() {
       const pileX = Math.max(pileW / 2 + 2, Math.min(400 - pileW / 2 - 2, pos.x - 6));
       pile.style.left = pileX + 'px';
       pile.style.top = (pos.y + 4) + 'px';
-      const bidFace = (isReveal && state.reveal) ? state.reveal.bid?.face : (peeked && peeked.length ? (state.currentBid ? state.currentBid.face : null) : null);
+      const bidFace = (isReveal && state.reveal) ? state.reveal.bid?.face : null;
       lblShift = 48;
       pileArr.forEach((v, i) => {
         const d = document.createElement('div');
@@ -1104,7 +1123,7 @@ function renderIsoTable() {
     cup.style.top = pos.y + 'px';
     if (p.id === currentId) cup.classList.add('current');
     if (p.eliminated) cup.classList.add('eliminated');
-    if (isReveal || (peeked && peeked.length)) cup.classList.add('lifted');
+    if (isReveal) cup.classList.add('lifted');
     const cardCount = p.cardCount || (p.cards ? p.cards.length : 0);
     const cardBadge = (state.chaos && cardCount > 0 && !p.eliminated) ? ' 🃏' + cardCount : '';
     cup.innerHTML = isoCupSVG() + '<div class="iso-cup-label">' + (p.isBot ? '🤖' : '👤') + ' ' + esc(p.name) + (p.eliminated ? ' 💀' : '') + cardBadge + '</div>';
@@ -1848,6 +1867,7 @@ function handleGuestMessage(fromId, data) {
     if (data.chaos !== undefined) state.chaos = !!data.chaos;
     if (!joinedConfirmed) {
       joinedConfirmed = true;
+      confirmJoined();
       clearAllTimers();
       document.getElementById('btn-join-room').disabled = false;
       setMpStatus('');
@@ -1870,6 +1890,7 @@ function handleGuestMessage(fromId, data) {
   if (data.type === 'ROOM_FULL') { guestFinishError('❌ Комната заполнена'); return; }
   if ((data.type === 'LOBBY' || data.type === 'STATE') && !joinedConfirmed) {
     joinedConfirmed = true;
+    confirmJoined();
     clearAllTimers();
     document.getElementById('btn-join-room').disabled = false;
     setMpStatus('');
@@ -1882,6 +1903,8 @@ function handleGuestMessage(fromId, data) {
 }
 function sendJoinTo(pid) { trystAction.send({ type:'JOIN', id:state.myId, nick:state.myNick }, pid); }
 function guestFinishError(msg) {
+  joinFailReason = msg;
+  if (joinWaitResolve) { const r = joinWaitResolve; joinWaitResolve = null; r(false); }
   clearAllTimers(); stopGuestPing(); detachTrystero();
   document.getElementById('btn-join-room').disabled = false;
   setMpStatus(msg);
@@ -1915,7 +1938,7 @@ function startHostHeartbeat() {
 }
 function startRelayStatus() {
   const el = document.getElementById('relay-status');
-  if (el) el.innerText = 'Сигнализация: подключаемся...';
+  if (el) el.innerText = 'Сеть: ' + netLabel() + ' — подключаемся...';
   relayStatusTimer = setInterval(() => {
     const elNow = document.getElementById('relay-status'); if (!elNow || state.mode !== 'host') return;
     try {
@@ -1959,7 +1982,7 @@ async function createOnlineRoom() {
     handleGuestDeparture(pid);
   });
   btnCreate.disabled = false;
-  setMpStatus('');
+  setMpStatus('Комната готова • сеть ' + netLabel() + ' — ждём подключений...');
   document.getElementById('lobby-code').innerText = roomCode;
   document.getElementById('host-controls').style.display = 'flex';
   document.getElementById('guest-wait').style.display = 'none';
@@ -1968,47 +1991,77 @@ async function createOnlineRoom() {
   startHostHeartbeat();
   startRelayStatus();
 }
+let joinWaitResolve = null, joinFailReason = null;
+function confirmJoined() {
+  if (joinWaitResolve) { const r = joinWaitResolve; joinWaitResolve = null; r(true); }
+}
+function attachGuestRoom(lib, setStatus) {
+  return new Promise((resolve) => {
+    joinWaitResolve = resolve;
+    try { trystRoom = lib.joinRoom(getTrysteroConfig(), ROOM_PREFIX + roomCode); }
+    catch(e) { trystRoom = null; const r = joinWaitResolve; joinWaitResolve = null; r(false); return; }
+    state.myId = lib.selfId || (trystRoom && trystRoom.selfId) || null;
+    trystAction = bindAction(trystRoom, TRYSTERO_ACTION, (data, meta) => {
+      const fromId = meta && typeof meta === 'object' ? meta.peerId : meta;
+      if (state.mode === 'guest') handleGuestMessage(fromId, data);
+    });
+    bindPeerHandler(trystRoom, 'onPeerJoin', pid => {
+      if (state.mode !== 'guest') return;
+      knownPeers.add(pid);
+      sendJoinTo(pid);
+    });
+    bindPeerHandler(trystRoom, 'onPeerLeave', pid => {
+      if (state.mode !== 'guest') return;
+      knownPeers.delete(pid);
+      if (pid === hostPeerId) guestLostConnection();
+    });
+    const joinStart = Date.now();
+    joinProgressTimer = setInterval(() => {
+      if (joinedConfirmed) { clearInterval(joinProgressTimer); joinProgressTimer = null; return; }
+      const elapsed = Math.floor((Date.now() - joinStart) / 1000);
+      if (elapsed >= JOIN_TIMEOUT_MS / 1000) {
+        clearInterval(joinProgressTimer); joinProgressTimer = null;
+        if (joinWaitResolve) { const r = joinWaitResolve; joinWaitResolve = null; r(false); }
+        return;
+      }
+      setStatus(`Подключаемся (${netLabel()})... ~${Math.max(0, JOIN_TIMEOUT_MS/1000 - elapsed)}с`);
+    }, 2000);
+    joinRetryTimer = setInterval(() => {
+      if (joinedConfirmed || !trystRoom) { clearInterval(joinRetryTimer); joinRetryTimer = null; return; }
+      roomPeers().forEach(sendJoinTo);
+    }, 2000);
+    startGuestPing();
+  });
+}
 async function joinOnlineRoom() {
   const rawCode = document.getElementById('join-code').value.replace(/\D/g, '');
   if (rawCode.length !== ROOM_CODE_LENGTH) { setMpStatus(`⚠️ Нужно ${ROOM_CODE_LENGTH} цифр`); haptic('error'); return; }
   haptic('medium'); clearAllTimers(); stopGuestPing(); detachTrystero();
   const btnJoin = document.getElementById('btn-join-room');
   btnJoin.disabled = true;
-  setMpStatus('Подключаемся...');
   state.mode = 'guest'; state.myNick = getNick(); state.gameStarted = false;
   roomCode = rawCode; joinedConfirmed = false; lastHostSeen = 0;
-  let lib;
-  try { lib = await loadTrystero(setMpStatus); }
-  catch(e) { btnJoin.disabled = false; state.mode='solo'; setMpStatus('❌ Модуль не загрузился'); return; }
-  try { trystRoom = lib.joinRoom(getTrysteroConfig(), ROOM_PREFIX + roomCode); }
-  catch(e) { btnJoin.disabled = false; state.mode='solo'; setMpStatus('❌ Не подключиться'); return; }
-  state.myId = lib.selfId || (trystRoom && trystRoom.selfId) || null;
-  trystAction = bindAction(trystRoom, TRYSTERO_ACTION, (data, meta) => {
-    const fromId = meta && typeof meta === 'object' ? meta.peerId : meta;
-    if (state.mode === 'guest') handleGuestMessage(fromId, data);
-  });
-  bindPeerHandler(trystRoom, 'onPeerJoin', pid => {
-    if (state.mode !== 'guest') return;
-    knownPeers.add(pid);
-    sendJoinTo(pid);
-  });
-  bindPeerHandler(trystRoom, 'onPeerLeave', pid => {
-    if (state.mode !== 'guest') return;
-    knownPeers.delete(pid);
-    if (pid === hostPeerId) guestLostConnection();
-  });
-  const joinStart = Date.now();
-  joinProgressTimer = setInterval(() => {
-    if (joinedConfirmed) { clearInterval(joinProgressTimer); joinProgressTimer = null; return; }
-    const elapsed = Math.floor((Date.now() - joinStart) / 1000);
-    if (elapsed >= JOIN_TIMEOUT_MS / 1000) { guestFinishError('❌ Таймаут 30с. Проверь код и сеть.'); return; }
-    setMpStatus(`Подключаемся... ~${Math.max(0, JOIN_TIMEOUT_MS/1000 - elapsed)}с`);
-  }, 2000);
-  joinRetryTimer = setInterval(() => {
-    if (joinedConfirmed || !trystRoom) { clearInterval(joinRetryTimer); joinRetryTimer = null; return; }
-    roomPeers().forEach(sendJoinTo);
-  }, 2000);
-  startGuestPing();
+  setMpStatus('Подключаемся (' + netLabel() + ')...');
+  const NET_ORDER = ['nostr', 'mqtt', 'torrent'];
+  const order = [signalNet].concat(NET_ORDER.filter(n => n !== signalNet));
+  for (let k = 0; k < order.length; k++) {
+    if (order[k] !== signalNet) {
+      signalNet = order[k];
+      try { localStorage.setItem('perudo-signal', signalNet); } catch(e){}
+      const sigEl = document.getElementById('mp-signal'); if (sigEl) sigEl.value = signalNet;
+      updateSignalHint();
+      trystLib = null;
+    }
+    if (k > 0) setMpStatus('Не ответили, пробуем ' + netLabel() + '...');
+    let lib;
+    try { lib = await loadTrystero(setMpStatus); }
+    catch(e) { continue; }
+    await attachGuestRoom(lib, setMpStatus);
+    if (joinedConfirmed) return;
+    if (joinFailReason) return;
+    detachTrystero();
+  }
+  guestFinishError('❌ Ни одна сеть не ответила. Проверь код и интернет.');
 }
 
 // ============================================================
@@ -2462,6 +2515,18 @@ function renderLobby() {
 function getNick() { const v = document.getElementById('player-nick').value.trim(); return v || 'Игрок'; }
 function showScreen(id) { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
 function setMpStatus(t) { document.getElementById('mp-status').innerText = t; }
+function applyLaunchParams() {
+  if (!launchRoomCode) return;
+  const inp = document.getElementById('join-code');
+  if (inp) inp.value = launchRoomCode;
+  if (launchLan !== null) {
+    const mEl = document.getElementById('mp-mode');
+    if (mEl) { mEl.value = launchLan ? 'lan' : 'internet'; updateModeHint(); }
+  }
+  if (launchChaos !== null) state.chaos = launchChaos;
+  showScreen('screen-mp-menu');
+  setMpStatus('🔗 Из ссылки подставлен код ' + launchRoomCode + ' — жми «Подключиться».');
+}
 function updateModeHint() {
   lanMode = document.getElementById('mp-mode').value === 'lan';
   document.getElementById('mp-mode-hint').innerText = lanMode ? 'LAN: одна Wi-Fi сеть.' : 'Интернет: любые сети.';
@@ -2470,10 +2535,33 @@ function updateSignalHint() {
   const h = { nostr:'Nostr: сотни релеев.', mqtt:'MQTT: брокеры.', torrent:'BitTorrent: трекеры.' };
   document.getElementById('mp-signal-hint').innerText = h[signalNet] || '';
 }
+function buildInviteLink(code) {
+  if (!code) return null;
+  try {
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') return null;
+    const base = location.href.split(/[?#]/)[0];
+    const p = new URLSearchParams();
+    p.set('room', code);
+    const lanEl = document.getElementById('mp-mode');
+    const isLan = !!(lanEl && lanEl.value === 'lan');
+    if (!isLan) p.set('net', signalNet);
+    p.set('lan', isLan ? '1' : '0');
+    p.set('chaos', state.chaos ? '1' : '0');
+    return base + '?' + p.toString();
+  } catch(e) { return null; }
+}
 function shareToTelegram(code) {
   const botUrl = 'https://t.me/Sunducc_Bot';
-  const text = code ? `Заходи в Перудо! Код: ${code}` : `Сыграем в Перудо!`;
-  const url = `https://t.me/share/url?url=${encodeURIComponent(botUrl)}&text=${encodeURIComponent(text)}`;
+  const invite = buildInviteLink(code);
+  const netName = netLabel();
+  let text, url;
+  if (invite) {
+    text = code ? `Заходи в Перудо! Код: ${code}, сеть: ${netName}. Ссылка сама всё настроит.` : `Сыграем в Перудо!`;
+    url = `https://t.me/share/url?url=${encodeURIComponent(invite)}&text=${encodeURIComponent(text)}`;
+  } else {
+    text = code ? `Заходи в Перудо! Код: ${code} (сеть: ${netName})` : `Сыграем в Перудо!`;
+    url = `https://t.me/share/url?url=${encodeURIComponent(botUrl)}&text=${encodeURIComponent(text)}`;
+  }
   if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
 }
 function startSoloGame() {
@@ -2561,6 +2649,7 @@ window.addEventListener('DOMContentLoaded', () => {
   updateModeHint();
   document.getElementById('btn-create-room').addEventListener('click', createOnlineRoom);
   document.getElementById('btn-join-room').addEventListener('click', joinOnlineRoom);
+  applyLaunchParams();
   document.getElementById('btn-invite-room').addEventListener('click', () => shareToTelegram(roomCode));
   document.getElementById('btn-add-bot').addEventListener('click', addBotToLobby);
   document.getElementById('btn-start-mp').addEventListener('click', startMultiplayerGame);
